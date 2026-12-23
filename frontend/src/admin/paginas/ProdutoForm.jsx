@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api, useCarregar } from '../api.js';
 import Campo, { Alerta, Cabecalho, Marcar } from '../componentes/Campo.jsx';
 import FotoProduto from '../componentes/FotoProduto.jsx';
+import AdicionarFotos from '../componentes/AdicionarFotos.jsx';
 import EstoqueProduto from '../componentes/EstoqueProduto.jsx';
 
 const VAZIO = {
@@ -150,11 +151,12 @@ export default function ProdutoForm() {
       {editando && produto && (
         <section className="adm-bloco" aria-labelledby="fotos-titulo">
           <h2 className="adm-subtitulo" id="fotos-titulo">Fotos</h2>
-          <p className="adm-texto">A foto principal aparece no catálogo e no varal. O outro lado aparece ao girar a peça.</p>
+          <p className="adm-texto">A foto principal aparece no catálogo e na arara da página inicial. O outro lado aparece ao girar a peça. As extras aparecem só na página da peça.</p>
           <div className="adm-fotos">
             {produto.imagens.map((foto) => (
               <FotoProduto key={foto.posicao} produtoId={produto.id} foto={foto} onAtualizado={setProduto} />
             ))}
+            <AdicionarFotos produtoId={produto.id} fotosExtras={produto.fotosExtras} onAtualizado={setProduto} />
           </div>
         </section>
       )}

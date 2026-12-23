@@ -42,6 +42,12 @@ export const api = {
     formulario.append('lado', lado);
     if (arquivo) formulario.append('imagem', arquivo);
     return pedir('PUT', `/produtos/${produtoId}/imagens/${posicao}`, undefined, { formulario });
+  },
+  adicionarFoto(produtoId, lado, arquivo) {
+    const formulario = new FormData();
+    formulario.append('lado', lado);
+    formulario.append('imagem', arquivo);
+    return pedir('POST', `/produtos/${produtoId}/imagens`, undefined, { formulario });
   }
 };
 

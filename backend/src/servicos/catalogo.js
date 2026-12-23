@@ -7,7 +7,7 @@ import { emTransacao } from '../db/pool.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
 import { urlDaImagem } from './armazenamento.js';
 import {
-  ESTOQUE_MAXIMO, LIMITE_QTD, UFS, centavosParaCampo, formatarCodigo, formatarWhatsapp, gerarSlug, normalizarInstagram, normalizarWhatsapp,
+  ESTOQUE_MAXIMO, FOTOS_EXTRAS, LADOS, LADOS_EXTRA, LIMITE_QTD, PRIMEIRA_FOTO_EXTRA, UFS, centavosParaCampo, formatarCodigo, formatarWhatsapp, gerarSlug, normalizarInstagram, normalizarWhatsapp,
   paraCentavos, plural, precoTexto, temMarcador
 } from './formatos.js';
 
@@ -188,7 +188,15 @@ const paraMovimento = (m) => ({
   quem: m.usuario_nome ?? (m.motivo === 'pedido' ? 'Site' : '—')
 });
 
+function ajudaDasFotosExtras(p, total) {
+  if (!fotoPrincipal(p)) return 'Envie a foto principal primeiro.';
+  const restantes = FOTOS_EXTRAS - total;
+  if (restantes <= 0) return `Limite de ${FOTOS_EXTRAS} fotos extras atingido. Remova uma para adicionar outra.`;
+  return `Cabem mais ${plural(restantes, 'foto', 'fotos')}. Aparecem na página da peça, depois das duas principais.`;
+}
+
 function paraAdminDetalhe(p, loja) {
+  const extras = p.imagens.filter((i) => i.posicao >= PRIMEIRA_FOTO_EXTRA);
   return {
     id: p.id,
     slug: p.slug,
@@ -205,17 +213,31 @@ function paraAdminDetalhe(p, loja) {
     estampaPadrao: textoEstampa({ ...p, estampa: '' }, { tecnica_estampa: '' }),
     ordem: p.ordem,
     ativo: p.ativo,
-    imagens: [0, 1].map((posicao) => {
+    imagens: [...[0, 1].map((posicao) => {
       const foto = p.imagens.find((i) => i.posicao === posicao);
       return {
         posicao,
         titulo: posicao === 0 ? 'Foto principal' : 'Outro lado',
         url: foto ? urlImagem(foto.arquivo) : null,
         lado: foto?.lado ?? (posicao === 0 ? 'Costas' : 'Frente'),
+        lados: LADOS,
         podeRemover: posicao === 1 && Boolean(foto),
         podeEnviar: posicao === 0 || Boolean(fotoPrincipal(p))
       };
-    }),
+    }), ...extras.map((foto, i) => ({
+      posicao: foto.posicao,
+      titulo: `Foto extra ${i + 1}`,
+      url: urlImagem(foto.arquivo),
+      lado: foto.lado,
+      lados: LADOS_EXTRA,
+      podeRemover: true,
+      podeEnviar: true
+    }))],
+    fotosExtras: {
+      restantes: fotoPrincipal(p) ? FOTOS_EXTRAS - extras.length : 0,
+      lados: LADOS_EXTRA,
+      ajuda: ajudaDasFotosExtras(p, extras.length)
+    },
     visivelNoSite: visivelNoSite(p),
     urlNoSite: `/produto/${p.slug}`,
     estoque: estoqueDaPeca(p, loja),
@@ -447,7 +469,7 @@ export async function resumoAdmin(db, { siteUrl, producao }) {
   if (comEsgotado) avisar(`${plural(comEsgotado, 'peça tem', 'peças têm')} tamanho esgotado. Reponha o estoque ou confira.`, '/admin/produtos');
   const destaqueEsgotado = produtos.find((p) => p.id === loja.destaque_produto_id && pecaEsgotada(p, loja));
   if (destaqueEsgotado) {
-    avisar(`A peça em destaque (${destaqueEsgotado.nome}) está esgotada, então o varal abre em outra peça. Reponha o estoque ou escolha outro destaque.`, '/admin/loja');
+    avisar(`A peça em destaque (${destaqueEsgotado.nome}) está esgotada, então a arara abre em outra peça. Reponha o estoque ou escolha outro destaque.`, '/admin/loja');
   }
 
   if (!loja.whatsapp_numero) avisar('Cadastre o WhatsApp que recebe os pedidos.', '/admin/loja');

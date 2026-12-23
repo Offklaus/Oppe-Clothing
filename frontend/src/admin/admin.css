@@ -174,7 +174,9 @@
 .adm-pendencias li::before { content: '✦'; color: var(--vermelho); margin-right: 10px; }
 .adm-pendencias li span { flex: 1; }
 
-.adm-fotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.adm-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.adm-foto--nova { border-style: dashed; border-color: var(--grafite); }
+.adm-arquivo .is-desativado { opacity: 0.4; }
 .adm-foto { border: 1px solid var(--concreto); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .adm-foto__img { aspect-ratio: 1 / 1; background: var(--concreto); display: flex; align-items: center; justify-content: center; }
 .adm-foto__img img { width: 100%; height: 100%; object-fit: contain; }

@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 
-const LADOS = ['Costas', 'Frente'];
-
 export default function FotoProduto({ produtoId, foto, onAtualizado }) {
   const [lado, setLado] = useState(foto.lado);
   const [enviando, setEnviando] = useState(false);
@@ -48,7 +46,7 @@ export default function FotoProduto({ produtoId, foto, onAtualizado }) {
       </div>
 
       <div className="adm-campo">
-        <label htmlFor={`lado-${foto.posicao}`}>Lado da camiseta</label>
+        <label htmlFor={`lado-${foto.posicao}`}>O que a foto mostra</label>
         <select
           id={`lado-${foto.posicao}`}
           value={lado}
@@ -58,7 +56,7 @@ export default function FotoProduto({ produtoId, foto, onAtualizado }) {
             if (foto.url) enviar(null, e.target.value);
           }}
         >
-          {LADOS.map((l) => <option key={l} value={l}>{l}</option>)}
+          {foto.lados.map((l) => <option key={l} value={l}>{l}</option>)}
         </select>
       </div>
 

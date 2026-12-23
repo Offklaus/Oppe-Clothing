@@ -3,7 +3,6 @@ const SELECT_BASE = `
          c.ativa AS colecao_ativa, c.ordem AS colecao_ordem,
          COALESCE((SELECT json_agg(json_build_object('posicao', i.posicao, 'arquivo', i.arquivo, 'lado', i.lado) ORDER BY i.posicao)
                      FROM produto_imagens i WHERE i.produto_id = p.id), '[]'::json) AS imagens,
-         -- quantidades por tamanho, ex.: {"P": 2, "M": 0} (só valem quando p.controla_estoque)
          COALESCE((SELECT json_object_agg(e.tamanho, e.quantidade) FROM estoque e WHERE e.produto_id = p.id), '{}'::json) AS estoque
     FROM produtos p JOIN colecoes c ON c.id = p.colecao_id`;
 
@@ -81,6 +80,20 @@ export async function definirImagem(db, produtoId, posicao, arquivo, lado) {
   );
   await db.query('UPDATE produtos SET atualizado_em = now() WHERE id = $1', [produtoId]);
   return rows[0]?.arquivo ?? null;
+}
+
+export async function inserirFotoExtra(db, produtoId, arquivo, lado, { primeira, ultima }) {
+  await db.query('SELECT 1 FROM produtos WHERE id = $1 FOR NO KEY UPDATE', [produtoId]);
+  const { rows } = await db.query(
+    `INSERT INTO produto_imagens (produto_id, posicao, arquivo, lado)
+     SELECT $1, livre, $2, $3 FROM generate_series($4::int, $5::int) AS livre
+      WHERE NOT EXISTS (SELECT 1 FROM produto_imagens WHERE produto_id = $1 AND posicao = livre)
+      ORDER BY livre LIMIT 1
+     RETURNING posicao`,
+    [produtoId, arquivo, lado, primeira, ultima]
+  );
+  if (rows.length) await db.query('UPDATE produtos SET atualizado_em = now() WHERE id = $1', [produtoId]);
+  return rows[0]?.posicao ?? null;
 }
 
 export async function alterarLado(db, produtoId, posicao, lado) {

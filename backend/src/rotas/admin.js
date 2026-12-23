@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { validar } from '../erros.js';
+import { ErroHttp, validar } from '../erros.js';
 import * as esquemas from '../validacao/esquemas.js';
 import { carregarAdmin, exigirAdmin, limitador, protegerCsrf, semCache } from '../seguranca/middlewares.js';
 import { COOKIE_SESSAO, criarSessao, encerrarSessao, opcoesCookie } from '../seguranca/sessao.js';
@@ -110,6 +110,16 @@ export function rotasAdmin({ pool, config, limiteLogin = 10 }) {
     for (const arquivo of removido.arquivos) await imagens.apagarSeSemUso(pool, arquivo);
     await registrar(req, 'produto_removido', 'produto', id, { nome: removido.nome, cor: removido.cor });
     res.status(204).end();
+  });
+
+  r.post('/produtos/:id/imagens', enviarImagem, async (req, res) => {
+    const id = idNumerico(req);
+    const { lado } = validar(esquemas.esquemaLado, { lado: req.body?.lado });
+    if (!req.file) throw new ErroHttp(400, 'Escolha uma foto para enviar.');
+    const posicao = await imagens.adicionarFoto(pool, id, req.file.buffer, lado);
+    const p = await catalogo.produtoAdmin(pool, id);
+    await registrar(req, 'foto_enviada', 'produto', id, { nome: p.nome, posicao, lado });
+    res.status(201).json(p);
   });
 
   r.put('/produtos/:id/imagens/:posicao', enviarImagem, async (req, res) => {

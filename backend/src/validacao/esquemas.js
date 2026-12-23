@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { STATUS } from '../servicos/pedido.js';
-import { ESTOQUE_MAXIMO, TELEFONE_BR, UFS, telefoneComPais } from '../servicos/formatos.js';
+import {
+  ESTOQUE_MAXIMO, FOTOS_EXTRAS, LADOS_EXTRA, PRIMEIRA_FOTO_EXTRA, TELEFONE_BR, UFS, telefoneComPais
+} from '../servicos/formatos.js';
 
 const texto = (max, rotulo) => z.string({ error: `${rotulo}: valor inválido.` }).trim().max(max, `${rotulo}: no máximo ${max} caracteres.`);
 const obrigatorio = (max, rotulo) => texto(max, rotulo).min(1, `Preencha: ${rotulo.toLowerCase()}.`);
@@ -42,7 +44,7 @@ export const esquemaProduto = z.strictObject({
 });
 
 export const esquemaLado = z.strictObject({
-  lado: z.enum(['Frente', 'Costas'], { error: 'Escolha se a foto é da frente ou das costas.' })
+  lado: z.enum(LADOS_EXTRA, { error: 'Escolha o que a foto mostra: costas, frente ou detalhe.' })
 });
 
 export const esquemaLoja = z.strictObject({
@@ -148,4 +150,4 @@ export const idNumerico = z.coerce.number().int().positive().max(2_147_483_647);
 
 export const pareceEmail = (texto) => z.email().max(254).safeParse(texto).success;
 export const idUuid = z.uuid();
-export const posicaoImagem = z.coerce.number().int().min(0).max(1);
+export const posicaoImagem = z.coerce.number().int().min(0).max(PRIMEIRA_FOTO_EXTRA + FOTOS_EXTRAS - 1);

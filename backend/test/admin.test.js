@@ -126,6 +126,61 @@ test('cadastra coleção e peça; sem foto a peça não aparece; a foto é repro
   assert.equal((await admin.pedir('DELETE', `/colecoes/${col.corpo.id}`)).status, 204);
 });
 
+test('a peça aceita fotos extras além das duas principais, até o limite', async () => {
+  const p = (await admin.pedir('POST', '/produtos', { nome: 'Muitas Fotos', cor: 'Preta', colecaoId: 1 })).corpo;
+  const png = await imagemPng();
+  const enviar = (metodo, caminho, lado) => admin.pedir(metodo, `/produtos/${p.id}/imagens${caminho}`, undefined, {
+    formulario: formularioComArquivo(png, 'image/png', lado)
+  });
+  const adicionar = (lado = 'Detalhe') => enviar('POST', '', lado);
+  const arquivoDe = (url) => path.join(config.pastaImagens, url.replace('/images/', ''));
+
+  assert.equal(p.fotosExtras.restantes, 0);
+  assert.equal((await adicionar()).status, 400, 'a principal vem primeiro');
+  assert.equal((await enviar('PUT', '/0', 'Costas')).status, 200);
+  assert.equal((await enviar('PUT', '/1', 'Detalhe')).status, 400, 'o varal só usa frente e costas');
+  assert.equal((await enviar('PUT', '/1', 'Frente')).status, 200);
+  assert.equal((await enviar('PUT', '/4', 'Frente')).status, 404, 'trocar só vale para foto que existe');
+
+  const primeira = await adicionar();
+  assert.equal(primeira.status, 201);
+  assert.deepEqual(primeira.corpo.imagens.map((i) => i.titulo), ['Foto principal', 'Outro lado', 'Foto extra 1']);
+  assert.equal(primeira.corpo.fotosExtras.restantes, 5);
+  for (let i = 0; i < 4; i++) assert.equal((await adicionar('Costas')).status, 201);
+
+  const disputa = await Promise.all([adicionar(), adicionar(), adicionar()]);
+  assert.deepEqual(disputa.map((r) => r.status).sort(), [201, 409, 409], 'só cabe mais uma');
+  assert.match((await adicionar()).corpo.erro, /já tem 6 fotos extras/);
+
+  const cheia = (await admin.pedir('GET', `/produtos/${p.id}`)).corpo;
+  assert.equal(cheia.imagens.length, 8);
+  assert.equal(cheia.fotosExtras.restantes, 0);
+  const noSite = await (await fetch(`${srv.base}/api/produtos/${p.slug}`)).json();
+  assert.deepEqual(noSite.galeria.map((g) => g.img), cheia.imagens.map((i) => i.url), 'todas aparecem na página da peça, na ordem');
+  assert.equal(noSite.faces.length, 2, 'o varal continua com duas');
+
+  const trocada = cheia.imagens[2];
+  const troca = await enviar('PUT', `/${trocada.posicao}`, 'Frente');
+  assert.equal(troca.corpo.imagens[2].lado, 'Frente');
+  assert.equal(existsSync(arquivoDe(trocada.url)), false, 'a foto trocada é apagada');
+
+  const removida = troca.corpo.imagens[3];
+  const depois = await admin.pedir('DELETE', `/produtos/${p.id}/imagens/${removida.posicao}`);
+  assert.equal(depois.status, 200);
+  assert.equal(depois.corpo.imagens.length, 7);
+  assert.equal(existsSync(arquivoDe(removida.url)), false);
+  assert.equal((await adicionar()).status, 201, 'o espaço liberado volta a servir');
+
+  const semArquivo = new FormData();
+  semArquivo.append('lado', 'Detalhe');
+  assert.equal((await admin.pedir('POST', `/produtos/${p.id}/imagens`, undefined, { formulario: semArquivo })).status, 400);
+  assert.equal((await clienteAdmin(srv.base).pedir('POST', `/produtos/${p.id}/imagens`)).status, 401);
+
+  const finais = (await admin.pedir('GET', `/produtos/${p.id}`)).corpo.imagens;
+  assert.equal((await admin.pedir('DELETE', `/produtos/${p.id}`)).status, 204);
+  assert.ok(finais.every((i) => !existsSync(arquivoDe(i.url))), 'excluir a peça apaga todas as fotos');
+});
+
 test('recusa arquivo que não é imagem e foto do verso antes da principal', async () => {
   const p = await admin.pedir('POST', '/produtos', { nome: 'Sem Foto', cor: 'Cru', colecaoId: 1 });
   const falso = await admin.pedir('PUT', `/produtos/${p.corpo.id}/imagens/0`, undefined, {

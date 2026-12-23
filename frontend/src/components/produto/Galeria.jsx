@@ -27,7 +27,7 @@ export default function Galeria({ produto }) {
               type="button"
               className="thumb"
               aria-pressed={i === vista}
-              aria-label={`Ver ${f.lado.toLowerCase()}`}
+              aria-label={`Ver foto ${i + 1} de ${fotos.length}, ${f.lado.toLowerCase()}`}
               onClick={() => setVista(i)}
             >
               <img src={f.img} alt="" width="1000" height="1000" />

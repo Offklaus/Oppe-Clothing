@@ -2,6 +2,10 @@ import { ErroHttp } from '../erros.js';
 
 export const LIMITE_QTD = 99;
 export const ESTOQUE_MAXIMO = 99999;
+export const PRIMEIRA_FOTO_EXTRA = 2;
+export const FOTOS_EXTRAS = 6;
+export const LADOS = Object.freeze(['Costas', 'Frente']);
+export const LADOS_EXTRA = Object.freeze([...LADOS, 'Detalhe']);
 export const SEM_PRECO = 'Sob consulta';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });

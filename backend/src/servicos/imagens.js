@@ -2,7 +2,9 @@ import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import * as repoProdutos from '../repos/produtos.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
+import { emTransacao } from '../db/pool.js';
 import { armazenamento, ehArquivoDeEnvio, PREFIXO_ENVIOS } from './armazenamento.js';
+import { FOTOS_EXTRAS, LADOS, PRIMEIRA_FOTO_EXTRA } from './formatos.js';
 
 const LIMITE_PIXELS = 40_000_000;
 const FORMATOS_ACEITOS = ['jpeg', 'png', 'webp'];
@@ -40,12 +42,24 @@ export async function apagarSeSemUso(db, arquivo) {
   });
 }
 
+const semEspaco = () => new ErroHttp(409, `Esta peça já tem ${FOTOS_EXTRAS} fotos extras. Remova uma para adicionar outra.`);
+
+function exigirPrincipal(produto) {
+  if (!produto.imagens.some((i) => i.posicao === 0)) throw new ErroHttp(400, 'Envie a foto principal primeiro.');
+}
+
+function conferirLado(posicao, lado) {
+  if (posicao < PRIMEIRA_FOTO_EXTRA && !LADOS.includes(lado)) {
+    throw new ErroHttp(400, 'Nesta foto, escolha frente ou costas: ela aparece na arara da página inicial.');
+  }
+}
+
 export async function salvarFoto(db, produtoId, posicao, buffer, lado) {
   const produto = await repoProdutos.porId(db, produtoId);
   if (!produto) throw naoEncontrado('Peça');
-  if (posicao === 1 && !produto.imagens.some((i) => i.posicao === 0)) {
-    throw new ErroHttp(400, 'Envie a foto principal primeiro.');
-  }
+  conferirLado(posicao, lado);
+  if (posicao > 0) exigirPrincipal(produto);
+  if (posicao >= PRIMEIRA_FOTO_EXTRA && !produto.imagens.some((i) => i.posicao === posicao)) throw naoEncontrado('Foto');
   const arquivo = await processarESalvar(buffer);
   let anterior;
   try {
@@ -57,7 +71,27 @@ export async function salvarFoto(db, produtoId, posicao, buffer, lado) {
   if (anterior && anterior !== arquivo) await apagarSeSemUso(db, anterior);
 }
 
+export async function adicionarFoto(pool, produtoId, buffer, lado) {
+  const produto = await repoProdutos.porId(pool, produtoId);
+  if (!produto) throw naoEncontrado('Peça');
+  exigirPrincipal(produto);
+  if (produto.imagens.filter((i) => i.posicao >= PRIMEIRA_FOTO_EXTRA).length >= FOTOS_EXTRAS) throw semEspaco();
+
+  const arquivo = await processarESalvar(buffer);
+  try {
+    const posicao = await emTransacao(pool, (db) => repoProdutos.inserirFotoExtra(db, produtoId, arquivo, lado, {
+      primeira: PRIMEIRA_FOTO_EXTRA, ultima: PRIMEIRA_FOTO_EXTRA + FOTOS_EXTRAS - 1
+    }));
+    if (posicao == null) throw semEspaco();
+    return posicao;
+  } catch (erro) {
+    await armazenamento().apagar(arquivo).catch(() => {});
+    throw erro;
+  }
+}
+
 export async function alterarLado(db, produtoId, posicao, lado) {
+  conferirLado(posicao, lado);
   if (!(await repoProdutos.alterarLado(db, produtoId, posicao, lado))) throw naoEncontrado('Foto');
 }
 
