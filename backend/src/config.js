@@ -45,6 +45,15 @@ function lerBucket(valor) {
   if (!/^[a-z0-9-]{3,63}$/.test(bucket)) throw new Error('SUPABASE_BUCKET inválido (use letras minúsculas, números e hífen).');
   return bucket;
 }
+function lerPagamento(env) {
+  const token = String(env.MERCADO_PAGO_ACCESS_TOKEN ?? '').trim();
+  if(!token) return null;
+  const ambiente = String(env.MERCADO_PAGO_AMBIENTE ?? '').trim() || 'teste';
+  if (!['teste', 'producao'].includes(ambiente)) {
+    throw new Error ('MERCADO_PAGO_AMBIENTE deve ser teste ou producao.');
+  }
+  return Object.freeze({ token, ambiente });
+}
 
 export function montarConfig(env = process.env) {
   const producao = env.NODE_ENV === 'production';
@@ -70,6 +79,7 @@ export function montarConfig(env = process.env) {
     supabaseUrl: lerUrlSupabase(env.SUPABASE_URL),
     supabaseChave: String(env.SUPABASE_SECRET_KEY ?? '').trim(),
     supabaseBucket: lerBucket(env.SUPABASE_BUCKET),
+    pagamento: lerPagamento(env),
     pastaImagens: fileURLToPath(new URL('../public/images', import.meta.url)),
     pastaFrontend: fileURLToPath(new URL('../../frontend/dist', import.meta.url))
   });
