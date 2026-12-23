@@ -159,7 +159,7 @@ export default function Loja() {
           <div className="adm-grade">
             <Campo rotulo="Sobre a Oppe" multilinha className="adm-larga" value={form.sobre} onChange={mudar('sobre')} erro={erros.sobre} ajuda="Texto da seção “Sobre”." maxLength={600} />
             <Campo
-              rotulo="Peça que abre o varal" opcoes={[{ valor: '', rotulo: 'A primeira do catálogo' }, ...opcoes.produtos.map((p) => ({ valor: String(p.id), rotulo: p.nome }))]}
+              rotulo="Peça que abre a arara" opcoes={[{ valor: '', rotulo: 'A primeira do catálogo' }, ...opcoes.produtos.map((p) => ({ valor: String(p.id), rotulo: p.nome }))]}
               value={form.destaqueProdutoId} onChange={mudar('destaqueProdutoId')} erro={erros.destaqueProdutoId}
             />
           </div>

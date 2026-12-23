@@ -8,7 +8,7 @@ export default function NaoEncontrado({ titulo = 'Página não encontrada.' }) {
     <div className="container nao-encontrada">
       <span className="eyebrow">ERRO ✦ 404</span>
       <h1 className="display h2">{titulo}</h1>
-      <p className="serif nao-encontrada__frase">Talvez ela já tenha saído do varal.</p>
+      <p className="serif nao-encontrada__frase">Talvez ela já tenha saído da arara.</p>
       <Link className="btn btn--dark btn--lg" to="/#catalogo">Ver catálogo</Link>
     </div>
   );

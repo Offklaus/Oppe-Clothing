@@ -1,56 +1,44 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { doisDigitos } from '../../lib/formato.js';
 import './Varal.css';
 
+const DE_LADO = -56;
 const encaixar = (a) => Math.round(a / 180) * 180;
+const voltaInteira = (a) => Math.round(a / 360) * 360;
+
+const PECAS_PARA_DAR_A_VOLTA = 9;
+function distanciaNoTrilho(i, centro, n) {
+  const d = i - centro;
+  if (n < PECAS_PARA_DAR_A_VOLTA) return d;
+  if (d > n / 2) return d - n;
+  return d < -n / 2 ? d + n : d;
+}
 
 const TRANSICAO = {
   parado: undefined,
   arrastando: 'none',
-  trocando: 'none',
   girando: 'transform 1.4s cubic-bezier(0.45, 0, 0.2, 1)'
 };
 
 export default function Varal({ produtos, destaqueId }) {
   const n = produtos.length;
   const [idx, setIdx] = useState(() => Math.max(0, produtos.findIndex((p) => p.id === destaqueId)));
+  const [anterior, setAnterior] = useState(idx);
   const [angulo, setAngulo] = useState(0);
+  const [voltas, setVoltas] = useState({});
   const [modo, setModo] = useState('parado');
-  const [deslocamento, setDeslocamento] = useState(0);
-  const [pronto, setPronto] = useState(false);
   const [anuncio, setAnuncio] = useState('');
-  const raiz = useRef(null);
   const arraste = useRef(null);
-
-  const medir = useCallback(() => {
-    const el = raiz.current;
-    if (!el) return;
-    const cs = getComputedStyle(el);
-    const ler = (nome, padrao) => parseFloat(cs.getPropertyValue(nome)) || padrao;
-    setDeslocamento(idx * (ler('--v-small', 120) + ler('--v-gap', 28)) + ler('--v-active', 340) / 2);
-  }, [idx]);
-
-  useLayoutEffect(medir, [medir]);
-
-  useEffect(() => {
-    const quadro = requestAnimationFrame(() => setPronto(true));
-    return () => cancelAnimationFrame(quadro);
-  }, []);
-
-  useEffect(() => {
-    let espera;
-    const aoRedimensionar = () => { clearTimeout(espera); espera = setTimeout(medir, 60); };
-    window.addEventListener('resize', aoRedimensionar);
-    return () => { window.removeEventListener('resize', aoRedimensionar); clearTimeout(espera); };
-  }, [medir]);
 
   const ir = (i) => {
     const novo = (i + n) % n;
     arraste.current = null;
+    setVoltas((v) => ({ ...v, [idx]: voltaInteira(angulo) }));
+    setAnterior(idx);
     setIdx(novo);
-    setAngulo(0);
-    setModo('trocando');
+    setAngulo(novo === idx ? voltaInteira(angulo) : voltas[novo] ?? 0);
+    setModo('parado');
     const p = produtos[novo];
     setAnuncio(`${p.nome}, ${p.cor}${p.esgotado ? ', esgotada' : ''}. Peça ${novo + 1} de ${n}.`);
   };
@@ -81,24 +69,22 @@ export default function Varal({ produtos, destaqueId }) {
   const lado = normal < 90 || normal > 270 ? 0 : 1;
 
   return (
-    <div className="varal" ref={raiz} role="region" aria-roledescription="carrossel" aria-label="Varal de camisetas">
+    <div className="varal" role="region" aria-roledescription="carrossel" aria-label="Arara de camisetas">
       <div className="varal__stage">
         <div className="varal__top">
-          <span>O VARAL ✦ {doisDigitos(idx + 1)} / {n}</span>
+          <span>A ARARA ✦ {doisDigitos(idx + 1)} / {n}</span>
           <span className="varal__hint">
             <span className="varal__hint-longa">ARRASTE A PEÇA PARA GIRAR</span>
             <span className="varal__hint-curta">ARRASTE PARA GIRAR</span>
           </span>
         </div>
-        <div className="varal__rope" aria-hidden="true" />
+        <div className="varal__trilho" aria-hidden="true" />
 
-        <ul
-          className={`varal__track${pronto ? ' is-ready' : ''}`}
-          aria-hidden="true"
-          style={{ transform: `translateX(${-deslocamento}px)` }}
-        >
+        <ul className="varal__track" aria-hidden="true">
           {produtos.map((p, i) => {
             const ativo = i === idx;
+            const distancia = distanciaNoTrilho(i, idx, n);
+            const trocouDePonta = Math.abs(distancia - distanciaNoTrilho(i, anterior, n)) > n / 2;
             const eventos = ativo ? {
               onPointerDown: aoPressionar,
               onPointerMove: aoMover,
@@ -109,18 +95,32 @@ export default function Varal({ produtos, destaqueId }) {
             return (
               <li
                 key={p.id}
-                className={`varal__item${ativo ? ' is-active' : ''}`}
-                style={{ '--d': `${((i * 0.37) % 1.6).toFixed(2)}s` }}
+                className={`varal__item${ativo ? ' is-active' : ''}${trocouDePonta ? ' is-ponta' : ''}`}
+                style={{
+                  '--s': Math.sign(distancia),
+                  '--m': Math.max(0, Math.abs(distancia) - 1),
+                  '--d': `${((i * 0.37) % 1.6).toFixed(2)}s`,
+                  zIndex: ativo ? 2 * n + 1 : n - distancia
+                }}
               >
-                <span className="pin pin--l" />
-                <span className="pin pin--r" />
-                <div className={`varal__card3d${ativo && modo === 'arrastando' ? ' is-dragging' : ''}`} {...eventos}>
-                  <div
-                    className="varal__rot"
-                    style={{ transform: `rotateY(${ativo ? angulo : 0}deg)`, transition: ativo ? TRANSICAO[modo] : 'none' }}
-                  >
-                    <img className="face face--a" src={p.faces[0].img} alt="" draggable={false} width="1000" height="1000" />
-                    <img className="face face--b" src={p.faces[1].img} alt="" draggable={false} width="1000" height="1000" />
+                <div className="varal__balanco">
+                  <svg className="varal__gancho" viewBox="0 0 24 60" aria-hidden="true">
+                    <path d="M12 60V46C12 36 18 35 18 24V9C18 2 10 1 8 6" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                  </svg>
+                  <div className={`varal__card3d${ativo && modo === 'arrastando' ? ' is-dragging' : ''}`} {...eventos}>
+                    <div
+                      className="varal__rot"
+                      style={{
+                        transform: `rotateY(${ativo ? angulo : (voltas[i] ?? 0) + DE_LADO}deg)`,
+                        transition: ativo ? TRANSICAO[modo] : undefined
+                      }}
+                    >
+                      <svg className="varal__cabide" viewBox="0 0 100 40" aria-hidden="true">
+                        <path d="M47.6 1.5Q50 0 52.4 1.5Q54 7 60 14L77 33Q79 36 75.5 36H24.5Q21 36 23 33L40 14Q46 7 47.6 1.5Z" fill="currentColor" />
+                      </svg>
+                      <img className="face face--a" src={p.faces[0].img} alt="" draggable={false} width="1000" height="1000" />
+                      <img className="face face--b" src={p.faces[1].img} alt="" draggable={false} width="1000" height="1000" />
+                    </div>
                   </div>
                 </div>
                 {!ativo && (
@@ -129,7 +129,7 @@ export default function Varal({ produtos, destaqueId }) {
                     className="varal__pick"
                     tabIndex={-1}
                     onClick={() => ir(i)}
-                    aria-label={`Ver ${p.nome} (${p.cor}) no varal`}
+                    aria-label={`Ver ${p.nome} (${p.cor}) na arara`}
                   />
                 )}
               </li>
