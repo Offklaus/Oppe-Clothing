@@ -48,13 +48,13 @@ function lerBucket(valor) {
 
 export function montarConfig(env = process.env) {
   const producao = env.NODE_ENV === 'production';
-  const siteUrl = lerOrigem(env.SITE_URL || 'http://localhost:5173', 'SITE_URL');
+  const siteUrl = lerOrigem(env.SITE_URL || 'http://localhost:5180', 'SITE_URL');
 
   const origens = new Set([siteUrl]);
   for (const extra of (env.ORIGENS_EXTRAS ?? '').split(',')) if (extra.trim()) origens.add(lerOrigem(extra, 'ORIGENS_EXTRAS'));
   if (!producao) {
-    origens.add('http://localhost:5173');
-    origens.add('http://127.0.0.1:5173');
+    origens.add('http://localhost:5180');
+    origens.add('http://127.0.0.1:5180');
   }
 
   return Object.freeze({

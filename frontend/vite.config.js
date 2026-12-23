@@ -9,7 +9,8 @@ export default defineConfig({
     sourcemap: false
   },
   server: {
-    port: 5173,
+    port: 5180,
+    strictPort: true,
     proxy: {
       '/api': API,
       '/images': API

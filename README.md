@@ -45,8 +45,8 @@ O `admin:criar` pergunta e-mail, nome e senha (a senha não aparece na tela). De
 npm run dev
 ```
 
-- Site: http://localhost:5173
-- Painel: http://localhost:5173/admin
+- Site: http://localhost:5180
+- Painel: http://localhost:5180/admin
 
 ```bash
 npm test
