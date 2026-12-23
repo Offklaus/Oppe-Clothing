@@ -105,6 +105,18 @@
 .campo--erro input, .campo--erro select { border-color: var(--vinho); border-width: 2px; }
 .campo__erro { color: var(--vinho); font-size: 13px; font-weight: 700; }
 
+.frete { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.frete__opcao {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 12px 14px; border: 1.5px solid var(--preto); background: #fff; cursor: pointer;
+}
+.frete__opcao:has(input:checked) { background: var(--concreto-claro); box-shadow: inset 0 0 0 1.5px var(--preto); }
+.frete__opcao:has(input:focus-visible) { outline: 2px solid var(--vermelho); outline-offset: 1px; }
+.frete__opcao input { width: 18px; height: 18px; margin: 0; accent-color: var(--vermelho); }
+.frete__nome { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.frete__nome span { font-size: 13px; color: var(--grafite); }
+.frete__preco { font-family: var(--f-mono); font-weight: 700; font-size: 15px; white-space: nowrap; }
+
 .bag__criado { padding-top: 20px; padding-bottom: 24px; display: flex; flex-direction: column; gap: 14px; }
 .bag__codigo-caixa { background: var(--preto); color: var(--cru); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
 .bag__codigo-rotulo { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pedra); }

@@ -2,10 +2,12 @@ import { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { criarPedido, novaChavePedido } from '../../api/client.js';
 import { useLoja } from '../../context/LojaContext.jsx';
 import { useSacola } from '../../context/SacolaContext.jsx';
+import { useFrete } from '../../hooks/useFrete.js';
 import Estrela from '../ui/Estrela.jsx';
+import EscolherFrete from './EscolherFrete.jsx';
 
 const VAZIO = { nome: '', email: '', telefone: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' };
-const ORDEM_CAMPOS = Object.keys(VAZIO);
+const ORDEM_CAMPOS = [...Object.keys(VAZIO), 'frete'];
 
 export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
   const id = useId();
@@ -17,6 +19,8 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
   const [enviando, setEnviando] = useState(false);
   const [chave] = useState(novaChavePedido);
   const refForm = useRef(null);
+  const calculaFrete = Boolean(previa?.calculaFrete);
+  const { frete, opcao, escolher, recalcular } = useFrete({ ligado: calculaFrete, cep: form.cep, itens });
 
   useEffect(() => { setRascunho(form); }, [form, setRascunho]);
 
@@ -34,16 +38,19 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
     setErros({});
     setMensagem('');
     try {
-      onCriado(await criarPedido({ chave, itens, cliente: form }));
+      onCriado(await criarPedido({
+        chave, itens, cliente: form, frete: opcao ? { id: opcao.id, centavos: opcao.centavos } : null
+      }));
     } catch (falha) {
       const doFormulario = {};
       const outros = [];
       for (const [campo, texto] of Object.entries(falha.campos ?? {})) {
-        const nome = campo.startsWith('cliente.') ? campo.slice('cliente.'.length) : null;
+        const nome = campo.startsWith('cliente.') ? campo.slice('cliente.'.length) : campo;
         if (nome && ORDEM_CAMPOS.includes(nome)) doFormulario[nome] = texto;
         else outros.push(texto);
       }
       setErros(doFormulario);
+      if (doFormulario.frete && falha.status === 409) recalcular();
       if (outros.length) setMensagem(outros.join(' '));
       else setMensagem(Object.keys(doFormulario).length ? 'Confira os campos destacados.' : falha.message);
     } finally {
@@ -109,6 +116,16 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
           </div>
         </fieldset>
 
+        {calculaFrete && (
+          <EscolherFrete
+            frete={frete}
+            escolhido={opcao?.id ?? null}
+            onEscolher={(escolha) => { escolher(escolha); setErros(({ frete: _, ...resto }) => resto); }}
+            onTentar={recalcular}
+            erro={erros.frete}
+          />
+        )}
+
         <p className="bag__note">
           Seus dados ficam só com a Oppe Clothing e servem para combinar o pagamento e entregar o pedido.{' '}
           <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>
@@ -118,8 +135,8 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
       <div className="bag__foot">
         {previa && (
           <div className="bag__total">
-            <span className="bag__total-label">{previa.rotuloPecas}</span>
-            <span className="bag__total-value">{previa.totalTexto}</span>
+            <span className="bag__total-label">{opcao ? `${previa.rotuloPecas} + FRETE` : previa.rotuloPecas}</span>
+            <span className="bag__total-value">{opcao ? opcao.totalTexto : previa.totalTexto}</span>
           </div>
         )}
         <button type="submit" className="btn btn--dark btn--xl btn--block" disabled={enviando}>

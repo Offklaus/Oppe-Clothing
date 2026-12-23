@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { validar } from '../erros.js';
 import { exigirOrigem, limitador, semCache } from '../seguranca/middlewares.js';
-import { esquemaConsulta, esquemaNovoPedido } from '../validacao/esquemas.js';
+import { esquemaConsulta, esquemaFrete, esquemaNovoPedido } from '../validacao/esquemas.js';
 import * as catalogo from '../servicos/catalogo.js';
 import * as pedido from '../servicos/pedido.js';
 
@@ -13,6 +13,7 @@ export function rotasPublicas({ pool, config }) {
     mensagem: 'Muitos pedidos em pouco tempo. Aguarde alguns minutos ou fale com a gente direto no WhatsApp.'
   });
   const limiteConsultas = limitador({ janelaMs: 60_000, limite: 30, mensagem: 'Muitas consultas. Aguarde um minuto.' });
+  const limiteFrete = limitador({ janelaMs: 60_000, limite: 20, mensagem: 'Muitos cálculos de frete. Aguarde um minuto.' });
   const texto = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
   r.get('/saude', async (req, res) => {
@@ -31,7 +32,11 @@ export function rotasPublicas({ pool, config }) {
   });
 
   r.post('/pedidos/previa', limitePedidos, async (req, res) => {
-    res.json(await pedido.previa(pool, req.body?.itens));
+    res.json(await pedido.previa(pool, req.body?.itens, config));
+  });
+
+  r.post('/frete', semCache, exigirOrigem(config.origensPermitidas), limiteFrete, async (req, res) => {
+    res.json(await pedido.opcoesDeFrete(pool, validar(esquemaFrete, req.body), config));
   });
 
   r.post('/pedidos', semCache, exigirOrigem(config.origensPermitidas), limitePedidos, limiteNovosPedidos, async (req, res) => {

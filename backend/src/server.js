@@ -11,7 +11,8 @@ const aplicadas = await migrar(pool);
 if (aplicadas.length) console.log(`Migrações aplicadas: ${aplicadas.join(', ')}`);
 if (await semearSeVazio(pool, { whatsapp: process.env.WHATSAPP_NUMERO })) console.log('Catálogo inicial importado para o banco.');
 console.log(`Fotos: ${await armazenamento().verificar()}`);
-console.log(`Pagamento: ${config.pagamento ? `Mercado Pago em ${config.pagamento.ambiente}` : 'desligado'}`)
+console.log(`Pagamento: ${config.pagamento ? `Mercado Pago em ${config.pagamento.ambiente}` : 'desligado'}`);
+console.log(`Frete: ${config.frete ? `Melhor Envio em ${config.frete.ambiente}` : 'desligado'}`);
 const { rows: [{ admins }] } = await pool.query('SELECT count(*)::int AS admins FROM usuarios_admin WHERE ativo');
 
 const argPorta = process.argv.find((a) => a.startsWith('--porta='))?.split('=')[1];

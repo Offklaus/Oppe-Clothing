@@ -47,6 +47,7 @@ export default function PedidoDetalhe() {
                   </li>
                 ))}
               </ul>
+              <p className="adm-texto">Frete — {pedido.freteTexto}</p>
               <div className="adm-total">
                 <span>{pedido.rotuloPecas.toUpperCase()}</span>
                 <strong>{pedido.totalTexto}</strong>
@@ -156,7 +157,7 @@ function EditarEntrega({ pedido, onCancelar, onSalvo }) {
   return (
     <form className="adm-bloco" onSubmit={salvar} noValidate>
       <h2 className="adm-subtitulo">Corrigir dados de entrega</h2>
-      <p className="adm-texto">Use quando o cliente avisar de um erro. O pedido continua com o mesmo código e a mesma situação.</p>
+      <p className="adm-texto">Use quando o cliente avisar de um erro. O pedido continua com o mesmo código, a mesma situação e o mesmo frete.</p>
       <Alerta>{mensagem}</Alerta>
       <div className="adm-grade">
         {campo('nome', 'Nome completo', { maxLength: 80 })}
@@ -236,7 +237,7 @@ function FormPedido({ pedido, onSalvo }) {
         autoComplete="off"
         ajuda="Aparece para o cliente quando o pedido estiver Enviado."
       />
-      <Campo rotulo="Observações" multilinha value={form.observacao} onChange={mudar('observacao')} erro={erros.observacao} maxLength={1000} ajuda="Só a loja vê. Frete, forma de pagamento…" />
+      <Campo rotulo="Observações" multilinha value={form.observacao} onChange={mudar('observacao')} erro={erros.observacao} maxLength={1000} ajuda="Só a loja vê. Forma de pagamento, combinados…" />
       <button type="submit" className="btn btn--dark" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
     </form>
   );

@@ -30,13 +30,14 @@ export class ErroPedido extends Error {
   }
 }
 
-async function postar(url, corpo) {
+async function postar(url, corpo, sinal) {
   let resposta;
   try {
     resposta = await fetch(url, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(corpo)
+      body: JSON.stringify(corpo),
+      signal: sinal
     });
   } catch {
     throw new ErroPedido(0, 'Sem conexão. Confira a internet e tente de novo.');
@@ -46,7 +47,9 @@ async function postar(url, corpo) {
   return dados;
 }
 
-export const criarPedido = ({ chave, itens, cliente }) => postar('/api/pedidos', { chave, itens, cliente });
+export const criarPedido = ({ chave, itens, cliente, frete }) => postar('/api/pedidos', { chave, itens, cliente, frete });
+
+export const calcularFrete = ({ cep, itens }, sinal) => postar('/api/frete', { cep, itens }, sinal);
 
 export const consultarPedido = (codigo) => postar('/api/pedidos/consulta', { codigo });
 

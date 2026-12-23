@@ -7,13 +7,13 @@ const paraFormulario = (l) => ({
   whatsapp: l.whatsapp, instagram: l.instagram, precoPadrao: l.precoPadrao,
   tamanhos: l.tamanhos.join(', '),
   modelagem: l.modelagem, malha: l.malha, tecnicaEstampa: l.tecnicaEstampa, cuidados: l.cuidados, sobre: l.sobre,
-  medidas: l.medidas, mensagens: l.mensagens,
+  medidas: l.medidas, mensagens: l.mensagens, frete: l.frete,
   destaqueProdutoId: l.destaqueProdutoId == null ? '' : String(l.destaqueProdutoId)
 });
 
 export default function Loja() {
   const [form, setForm] = useState(null);
-  const [opcoes, setOpcoes] = useState({ produtos: [] });
+  const [opcoes, setOpcoes] = useState({ produtos: [], freteSituacao: '' });
   const [erros, setErros] = useState({});
   const [mensagem, setMensagem] = useState('');
   const [aviso, setAviso] = useState('');
@@ -30,6 +30,8 @@ export default function Loja() {
 
   const mudar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
   const mudarMensagem = (campo) => (e) => setForm((f) => ({ ...f, mensagens: { ...f.mensagens, [campo]: e.target.value } }));
+
+  const mudarFrete = (campo) => (e) => setForm((f) => ({ ...f, frete: { ...f.frete, [campo]: e.target.value } }));
 
   const medidas = form?.medidas ?? { colunas: [], linhas: [] };
   const definirMedidas = (m) => setForm((f) => ({ ...f, medidas: m }));
@@ -93,6 +95,19 @@ export default function Loja() {
             <Campo rotulo="Preço padrão (R$)" inputMode="decimal" value={form.precoPadrao} onChange={mudar('precoPadrao')} erro={erros.precoPadrao} ajuda='Usado nas peças sem preço próprio. Vazio = "Sob consulta".' placeholder="129,90" />
             <Campo rotulo="Tamanhos" value={form.tamanhos} onChange={mudar('tamanhos')} erro={erroDe('tamanhos')} ajuda="Separados por vírgula, na ordem em que aparecem." />
           </div>
+        </section>
+
+        <section className="adm-bloco">
+          <h2 className="adm-subtitulo">Cálculo de frete</h2>
+          <p className="adm-texto">{opcoes.freteSituacao}</p>
+          <div className="adm-grade">
+            <Campo rotulo="CEP de onde você envia" inputMode="numeric" value={form.frete.cep} onChange={mudarFrete('cep')} erro={erros['frete.cep']} maxLength={9} placeholder="00000-000" />
+            <Campo rotulo="Peso de uma peça embalada (gramas)" inputMode="numeric" value={form.frete.pesoGramas} onChange={mudarFrete('pesoGramas')} erro={erros['frete.pesoGramas']} maxLength={5} ajuda="Pese uma camiseta já no pacote." />
+            <Campo rotulo="Altura do pacote (cm)" inputMode="numeric" value={form.frete.alturaCm} onChange={mudarFrete('alturaCm')} erro={erros['frete.alturaCm']} maxLength={3} ajuda="A espessura da peça dobrada." />
+            <Campo rotulo="Largura do pacote (cm)" inputMode="numeric" value={form.frete.larguraCm} onChange={mudarFrete('larguraCm')} erro={erros['frete.larguraCm']} maxLength={3} />
+            <Campo rotulo="Comprimento do pacote (cm)" inputMode="numeric" value={form.frete.comprimentoCm} onChange={mudarFrete('comprimentoCm')} erro={erros['frete.comprimentoCm']} maxLength={3} />
+          </div>
+          <p className="adm-texto">Valem para todas as peças. Se o pedido tiver mais de uma, o cálculo junta todas.</p>
         </section>
 
         <section className="adm-bloco">

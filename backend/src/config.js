@@ -55,6 +55,18 @@ function lerPagamento(env) {
   return Object.freeze({ token, ambiente });
 }
 
+function lerFrete(env) {
+  const token = String(env.MELHOR_ENVIO_TOKEN ?? '').trim();
+  if (!token) return null;
+  if (!/^[\x21-\x7e]+$/.test(token)) throw new Error('MELHOR_ENVIO_TOKEN inválido: copie a chave inteira, sem espaços.');
+  const ambiente = String(env.MELHOR_ENVIO_AMBIENTE ?? '').trim() || 'teste';
+  if (!['teste', 'producao'].includes(ambiente)) throw new Error('MELHOR_ENVIO_AMBIENTE deve ser teste ou producao.');
+  const contato = String(env.MELHOR_ENVIO_CONTATO ?? '').trim();
+  if (!/^[^\s@()]+@[^\s@()]+\.[a-z]{2,}$/i.test(contato)) throw new Error('MELHOR_ENVIO_CONTATO deve ser um e-mail de contato da loja.');
+  const url = ambiente === 'producao' ? 'https://melhorenvio.com.br' : 'https://sandbox.melhorenvio.com.br';
+  return Object.freeze({ token, ambiente, contato, url });
+}
+
 export function montarConfig(env = process.env) {
   const producao = env.NODE_ENV === 'production';
   const siteUrl = lerOrigem(env.SITE_URL || 'http://localhost:5180', 'SITE_URL');
@@ -80,6 +92,7 @@ export function montarConfig(env = process.env) {
     supabaseChave: String(env.SUPABASE_SECRET_KEY ?? '').trim(),
     supabaseBucket: lerBucket(env.SUPABASE_BUCKET),
     pagamento: lerPagamento(env),
+    frete: lerFrete(env),
     pastaImagens: fileURLToPath(new URL('../public/images', import.meta.url)),
     pastaFrontend: fileURLToPath(new URL('../../frontend/dist', import.meta.url))
   });

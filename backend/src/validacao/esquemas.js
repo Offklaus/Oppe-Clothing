@@ -47,6 +47,27 @@ export const esquemaLado = z.strictObject({
   lado: z.enum(LADOS_EXTRA, { error: 'Escolha o que a foto mostra: costas, frente ou detalhe.' })
 });
 
+const soNumeros = (s) => s.replace(/\D/g, '');
+const medidaDoPacote = (rotulo, maximo) => z.string({ error: `${rotulo}: valor inválido.` }).trim()
+  .regex(/^\d{0,5}$/, `${rotulo}: use só números inteiros.`)
+  .transform((s) => (s === '' ? null : Number(s)))
+  .refine((n) => n === null || (n >= 1 && n <= maximo), `${rotulo}: de 1 a ${maximo}.`);
+
+const esquemaFreteDaLoja = z.strictObject({
+  cep: z.string({ error: 'CEP inválido.' }).max(12, 'CEP inválido.').transform(soNumeros)
+    .refine((d) => /^([0-9]{8})?$/.test(d), 'CEP: informe os 8 números.'),
+  pesoGramas: medidaDoPacote('Peso', 30000),
+  alturaCm: medidaDoPacote('Altura', 100),
+  larguraCm: medidaDoPacote('Largura', 100),
+  comprimentoCm: medidaDoPacote('Comprimento', 100)
+}).superRefine((frete, contexto) => {
+  const vazios = Object.entries(frete).filter(([, valor]) => !valor);
+  if (vazios.length === 0 || vazios.length === Object.keys(frete).length) return;
+  for (const [campo] of vazios) {
+    contexto.addIssue({ code: 'custom', path: [campo], message: 'Preencha para ligar o cálculo, ou deixe todos vazios.' });
+  }
+});
+
 export const esquemaLoja = z.strictObject({
   whatsapp: opcional(30, 'WhatsApp'),
   instagram: opcional(120, 'Instagram'),
@@ -69,6 +90,7 @@ export const esquemaLoja = z.strictObject({
     fechamento: opcional(300, 'Fechamento'),
     contato: opcional(300, 'Mensagem de contato')
   }),
+  frete: esquemaFreteDaLoja,
   destaqueProdutoId: idOpcional
 });
 
@@ -93,18 +115,19 @@ export const esquemaTrocaSenha = z.strictObject({
 export const esquemaNovaSenha = z.strictObject({ novaSenha: z.string().max(128) });
 
 const STATUS_PEDIDO = Object.keys(STATUS);
-const soNumeros = (s) => s.replace(/\D/g, '');
 
 const telefone = z.string({ error: 'Telefone inválido.' }).max(30, 'Telefone inválido.')
   .transform(telefoneComPais)
   .refine((d) => TELEFONE_BR.test(d), 'Telefone: informe DDD + número, ex.: (35) 99999-9999.');
 
+const cepDeEntrega = z.string({ error: 'CEP inválido.' }).max(12, 'CEP inválido.').transform(soNumeros)
+  .refine((d) => /^[0-9]{8}$/.test(d), 'CEP: informe os 8 números.');
+
 export const esquemaCliente = z.strictObject({
   nome: obrigatorio(80, 'Nome').refine((n) => n.split(/\s+/).length >= 2, 'Nome: escreva nome e sobrenome.'),
   email,
   telefone,
-  cep: z.string({ error: 'CEP inválido.' }).max(12, 'CEP inválido.').transform(soNumeros)
-    .refine((d) => /^[0-9]{8}$/.test(d), 'CEP: informe os 8 números.'),
+  cep: cepDeEntrega,
   logradouro: obrigatorio(120, 'Rua'),
   numero: obrigatorio(20, 'Número'),
   complemento: opcional(80, 'Complemento'),
@@ -125,11 +148,19 @@ export const esquemaFiltroPedidos = z.object({
   busca: z.string().trim().max(40).optional().catch(undefined)
 });
 
+const itensDaSacola = z.array(z.unknown(), { error: 'Pedido inválido.' }).max(50, 'Pedido grande demais.');
+
 export const esquemaNovoPedido = z.strictObject({
   chave: z.uuid({ error: 'Pedido inválido. Recarregue a página e tente de novo.' }),
-  itens: z.array(z.unknown(), { error: 'Pedido inválido.' }).max(50, 'Pedido grande demais.'),
-  cliente: esquemaCliente
+  itens: itensDaSacola,
+  cliente: esquemaCliente,
+  frete: z.strictObject({
+    id: z.number().int().positive(),
+    centavos: z.number().int().min(0)
+  }, { error: 'Escolha a forma de entrega.' }).nullable().default(null)
 });
+
+export const esquemaFrete = z.strictObject({ cep: cepDeEntrega, itens: itensDaSacola });
 
 const quantidadeEstoque = z.number({ error: 'Quantidade: use um número inteiro.' })
   .int('Quantidade: use um número inteiro.').min(0, 'Quantidade não pode ser negativa.')

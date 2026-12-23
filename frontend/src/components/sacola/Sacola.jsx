@@ -128,7 +128,7 @@ export default function Sacola() {
                   <span className="bag__total-label">{previa.rotuloPecas}</span>
                   <span className="bag__total-value">{previa.totalTexto}</span>
                 </div>
-                <p className="bag__note">No próximo passo você informa seus dados de entrega. Frete e pagamento você combina com a loja pelo WhatsApp.</p>
+                <p className="bag__note">{previa.avisoEntrega}</p>
                 <button type="button" className="btn btn--dark btn--xl btn--block" onClick={() => setEtapa('dados')}>
                   <Estrela tamanho={16} cor="#E01E14" />
                   Finalizar pedido

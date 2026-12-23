@@ -7,6 +7,7 @@ import { ErroHttp, naoEncontrado } from '../erros.js';
 import * as repoEstoque from '../repos/estoque.js';
 import { disponivel, precoDoProduto } from './catalogo.js';
 import { urlDaImagem } from './armazenamento.js';
+import { FreteIndisponivel, cotar, freteLigado, freteTexto, prazoTexto } from './frete.js';
 import {
   LIMITE_QTD, UFS, formatarBRL, formatarCep, formatarCodigo, formatarWhatsapp, linkWhatsapp, plural, precoTexto
 } from './formatos.js';
@@ -102,7 +103,68 @@ function somar(linhas, loja) {
   return { pecas, totalCentavos: todosComPreco ? total : null };
 }
 
-export async function previa(db, itens) {
+const itensParaFrete = (linhas, loja) => linhas.map(({ produto, tamanho, qtd }) => ({
+  id: `${produto.slug}-${tamanho}`, qtd, precoCentavos: precoDoProduto(produto, loja)
+}));
+
+const somarFrete = (totalCentavos, frete) => (totalCentavos == null ? null : totalCentavos + (frete?.centavos ?? 0));
+
+const SEM_COTACAO = 'Não deu para calcular o frete agora. Você pode confirmar o pedido e combinar o frete com a gente pelo WhatsApp.';
+const SEM_ENTREGA = 'Não achamos uma entrega automática para esse CEP. Confirme o pedido e combine o frete com a gente pelo WhatsApp.';
+
+export async function opcoesDeFrete(db, { cep, itens }, config) {
+  const contexto = await carregar(db, itens);
+  const { linhas } = normalizar(itens, contexto, false);
+  if (linhas.length === 0) throw new ErroHttp(400, 'Sua sacola está vazia.');
+  if (!freteLigado(config, contexto.loja)) return { opcoes: [], aviso: SEM_COTACAO };
+  const { totalCentavos } = somar(linhas, contexto.loja);
+  let opcoes;
+  try {
+    opcoes = await cotar(config.frete, contexto.loja, itensParaFrete(linhas, contexto.loja), cep);
+  } catch (erro) {
+    if (erro instanceof FreteIndisponivel) return { opcoes: [], aviso: SEM_COTACAO };
+    throw erro;
+  }
+  return {
+    opcoes: opcoes.map((o) => ({
+      id: o.id,
+      nome: o.nome,
+      centavos: o.centavos,
+      precoTexto: o.centavos === 0 ? 'Grátis' : formatarBRL(o.centavos),
+      prazoTexto: prazoTexto(o.prazoDias),
+      totalTexto: totalTexto(somarFrete(totalCentavos, o))
+    })),
+    aviso: opcoes.length ? null : SEM_ENTREGA
+  };
+}
+
+const erroDeFrete = (status, mensagem) => new ErroHttp(status, mensagem, { frete: mensagem });
+
+async function conferirFrete(config, loja, linhas, cep, escolhido) {
+  if (!freteLigado(config, loja)) return null;
+  let opcoes;
+  try {
+    opcoes = await cotar(config.frete, loja, itensParaFrete(linhas, loja), cep);
+  } catch (erro) {
+    if (!(erro instanceof FreteIndisponivel)) throw erro;
+    if (escolhido) throw erroDeFrete(503, 'Não deu para confirmar o frete agora. Tente de novo em instantes.');
+    return null;
+  }
+  if (!escolhido) {
+    if (opcoes.length) throw erroDeFrete(400, 'Escolha a forma de entrega.');
+    return null;
+  }
+  const opcao = opcoes.find((o) => o.id === escolhido.id);
+  if (!opcao) throw erroDeFrete(409, 'Essa forma de entrega não está mais disponível. Escolha outra.');
+  if (opcao.centavos !== escolhido.centavos) throw erroDeFrete(409, 'O valor do frete mudou. Confira as opções e confirme de novo.');
+  return opcao;
+}
+
+const avisoDaEntrega = (ligado) => (ligado
+  ? 'No próximo passo você informa seus dados e escolhe a entrega: o frete é calculado pelo CEP. O pagamento você combina com a loja pelo WhatsApp.'
+  : 'No próximo passo você informa seus dados de entrega. Frete e pagamento você combina com a loja pelo WhatsApp.');
+
+export async function previa(db, itens, config) {
   conferirLista(itens);
   if (itens.length === 0) {
     return {
@@ -133,11 +195,13 @@ export async function previa(db, itens) {
     pecas,
     rotuloPecas: plural(pecas, 'PEÇA', 'PEÇAS'),
     totalTexto: totalCentavos == null ? 'A combinar' : formatarBRL(totalCentavos),
-    podeFinalizar: linhas.length > 0
+    podeFinalizar: linhas.length > 0,
+    calculaFrete: freteLigado(config, contexto.loja),
+    avisoEntrega: avisoDaEntrega(freteLigado(config, contexto.loja))
   };
 }
 
-function montarMensagem({ linhas, loja, pecas, totalCentavos, siteUrl, codigo, cliente }) {
+function montarMensagem({ linhas, loja, pecas, totalCentavos, siteUrl, codigo, cliente, frete }) {
   const M = loja.mensagens ?? {};
   const base = String(siteUrl ?? '').replace(/\/+$/, '');
   const texto = [M.saudacao || 'Olá!', M.pedido || 'Quero fazer um pedido:', ''];
@@ -148,7 +212,8 @@ function montarMensagem({ linhas, loja, pecas, totalCentavos, siteUrl, codigo, c
     texto.push(linha);
     if (base) texto.push(`   ${base}/produto/${produto.slug}`);
   }
-  if (totalCentavos != null) texto.push('', `Total (${plural(pecas, 'peça', 'peças')}): ${formatarBRL(totalCentavos)}`);
+  if (frete) texto.push('', `Frete — ${freteTexto(frete)}`);
+  if (totalCentavos != null) texto.push(...(frete ? [] : ['']), `Total (${plural(pecas, 'peça', 'peças')}): ${formatarBRL(totalCentavos)}`);
   texto.push(
     '',
     `Pedido: #${formatarCodigo(codigo)}`,
@@ -167,7 +232,8 @@ const respostaDoPedido = (codigo, mensagem, loja, novo) => ({
   acompanharUrl: `/acompanhar?codigo=${codigo}`
 });
 
-export async function criarPedido(pool, { chave, itens, cliente }, { siteUrl }) {
+export async function criarPedido(pool, { chave, itens, cliente, frete: escolhido }, config) {
+  const { siteUrl } = config;
   const jaFeito = async () => {
     const existente = await repoPedidos.buscarPorChave(pool, chave);
     if (!existente) return null;
@@ -183,7 +249,9 @@ export async function criarPedido(pool, { chave, itens, cliente }, { siteUrl }) 
   if (itens.length === 0) throw new ErroHttp(400, 'Sua sacola está vazia.');
   const contexto = await carregar(pool, itens);
   const { linhas } = normalizar(itens, contexto, true);
-  const { pecas, totalCentavos } = somar(linhas, contexto.loja);
+  const { pecas, totalCentavos: totalDasPecas } = somar(linhas, contexto.loja);
+  const frete = await conferirFrete(config, contexto.loja, linhas, cliente.cep, escolhido);
+  const totalCentavos = somarFrete(totalDasPecas, frete);
   const copiaDasPecas = linhas.map(({ produto, tamanho, qtd }) => ({
     produtoId: produto.id, slug: produto.slug, nome: produto.nome, cor: produto.cor,
     tamanho, qtd, precoCentavos: precoDoProduto(produto, contexto.loja),
@@ -192,11 +260,11 @@ export async function criarPedido(pool, { chave, itens, cliente }, { siteUrl }) 
 
   for (let tentativa = 1; ; tentativa++) {
     const codigo = gerarCodigo();
-    const mensagem = montarMensagem({ linhas, loja: contexto.loja, pecas, totalCentavos, siteUrl, codigo, cliente });
+    const mensagem = montarMensagem({ linhas, loja: contexto.loja, pecas, totalCentavos, siteUrl, codigo, cliente, frete });
     try {
       await emTransacao(pool, async (db) => {
         const { id: pedidoId } = await repoPedidos.criar(db, {
-          codigo, chave, pecas, totalCentavos, mensagem, cliente, itens: copiaDasPecas
+          codigo, chave, pecas, totalCentavos, mensagem, cliente, itens: copiaDasPecas, frete
         });
         for (const peca of repoEstoque.ordenarParaTravar(copiaDasPecas.filter((x) => x.reservado))) {
           const saldo = await repoEstoque.retirar(db, { ...peca, motivo: 'pedido', pedidoId });
@@ -281,12 +349,16 @@ export async function consultarPedido(db, texto) {
       imagem: i.arquivo ? urlDaImagem(i.arquivo) : null
     })),
     rotuloPecas: plural(p.pecas, 'peça', 'peças'),
-    totalTexto: p.total_centavos == null ? 'A combinar' : formatarBRL(Number(p.total_centavos))
+    freteTexto: freteDoPedido(p),
+    totalTexto: totalTexto(p.total_centavos)
   };
 }
 
 const opcoesStatus = () => Object.entries(STATUS).map(([valor, rotulo]) => ({ valor, rotulo }));
 const totalTexto = (centavos) => (centavos == null ? 'A combinar' : formatarBRL(Number(centavos)));
+const freteDoPedido = (p) => (p.frete_centavos == null
+  ? null
+  : freteTexto({ centavos: p.frete_centavos, nome: p.frete_servico, prazoDias: p.frete_prazo_dias }));
 
 function resumoDasPecas(itens) {
   const [primeira, ...resto] = itens;
@@ -390,6 +462,7 @@ export async function pedidoAdmin(db, id) {
       linkEditar: i.produto_id ? `/admin/produtos/${i.produto_id}` : null
     })),
     rotuloPecas: plural(p.pecas, 'peça', 'peças'),
+    freteTexto: freteDoPedido(p) ?? 'A combinar',
     totalTexto: totalTexto(p.total_centavos),
     mensagem: p.mensagem,
     rastreio: p.codigo_rastreio,

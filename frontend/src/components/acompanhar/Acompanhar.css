@@ -58,6 +58,7 @@
 .acompanhar__peca span { font-size: 14px; color: var(--grafite); }
 .acompanhar__foto { width: 64px; height: 64px; background: var(--concreto); }
 .acompanhar__foto img { width: 100%; height: 100%; object-fit: contain; }
+.acompanhar__frete { padding-top: 12px; font-size: 14px; color: var(--grafite); }
 .acompanhar__total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; font-family: var(--f-mono); }
 .acompanhar__total span { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; }
 .acompanhar__total strong { font-size: 20px; }

@@ -4,7 +4,7 @@ import { useLoja } from '../context/LojaContext.jsx';
 import { LINK_CONTATO_WHATSAPP } from '../api/client.js';
 import '../components/privacidade/Privacidade.css';
 
-const ATUALIZADA_EM = '17 de novembro de 2026';
+const ATUALIZADA_EM = '23 de dezembro de 2026';
 
 export default function PrivacidadePage() {
   const { loja } = useLoja();
@@ -46,7 +46,7 @@ export default function PrivacidadePage() {
       <section>
         <h2>Para que usamos</h2>
         <p>
-          Para separar e entregar o seu pedido, combinar pagamento e frete e falar com você sobre ele (base legal:
+          Para separar e entregar o seu pedido, calcular o frete, combinar o pagamento e falar com você sobre ele (base legal:
           execução do pedido, LGPD art. 7º, V). Não vendemos seus dados e não os usamos para propaganda.
         </p>
       </section>
@@ -54,8 +54,9 @@ export default function PrivacidadePage() {
       <section>
         <h2>Com quem compartilhamos</h2>
         <p>
-          Só o necessário: a transportadora ou os Correios recebem nome e endereço para fazer a entrega. Os dados ficam
-          guardados com os fornecedores que mantêm o site no ar (hospedagem e banco de dados), que não podem usá-los
+          Só o necessário: a transportadora ou os Correios recebem nome e endereço para fazer a entrega. Para
+          mostrar o preço do frete, um serviço de cotação recebe só o CEP, as medidas e o valor das peças, sem o seu nome.
+          Os dados ficam guardados com os fornecedores que mantêm o site no ar (hospedagem e banco de dados), que não podem usá-los
           para outros fins.
         </p>
       </section>

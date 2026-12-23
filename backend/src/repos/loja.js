@@ -9,10 +9,13 @@ export async function atualizar(db, l) {
     `UPDATE configuracoes_loja SET
         whatsapp_numero = $1, instagram = $2, preco_padrao_centavos = $3, tamanhos = $4,
         modelagem = $5, malha = $6, tecnica_estampa = $7, cuidados = $8, sobre = $9,
-        medidas = $10, mensagens = $11, destaque_produto_id = $12, atualizado_em = now()
+        medidas = $10, mensagens = $11, destaque_produto_id = $12,
+        cep_origem = $13, pacote_peso_gramas = $14, pacote_altura_cm = $15, pacote_largura_cm = $16,
+        pacote_comprimento_cm = $17, atualizado_em = now()
       WHERE id`,
     [l.whatsapp, l.instagram, l.precoPadraoCentavos, l.tamanhos, l.modelagem, l.malha, l.tecnicaEstampa,
-      l.cuidados, l.sobre, JSON.stringify(l.medidas), JSON.stringify(l.mensagens), l.destaqueProdutoId]
+      l.cuidados, l.sobre, JSON.stringify(l.medidas), JSON.stringify(l.mensagens), l.destaqueProdutoId,
+      l.frete.cep, l.frete.pesoGramas, l.frete.alturaCm, l.frete.larguraCm, l.frete.comprimentoCm]
   );
 }
 

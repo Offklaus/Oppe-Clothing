@@ -7,18 +7,20 @@ export async function buscarPorChave(db, chave) {
 
 const COLUNAS_ITEM = 10;
 
-export async function criar(db, { codigo, chave, pecas, totalCentavos, mensagem, cliente, itens }) {
+export async function criar(db, { codigo, chave, pecas, totalCentavos, mensagem, cliente, itens, frete = null }) {
   const { rows: [pedido] } = await db.query(
     `INSERT INTO pedidos (codigo, chave, pecas, total_centavos, mensagem,
                           cliente_nome, cliente_email, cliente_telefone,
                           entrega_cep, entrega_logradouro, entrega_numero, entrega_complemento,
-                          entrega_bairro, entrega_cidade, entrega_uf)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                          entrega_bairro, entrega_cidade, entrega_uf,
+                          frete_centavos, frete_servico_id, frete_servico, frete_prazo_dias)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      RETURNING id, codigo`,
     [codigo, chave, pecas, totalCentavos, mensagem,
       cliente.nome, cliente.email, cliente.telefone,
       cliente.cep, cliente.logradouro, cliente.numero, cliente.complemento,
-      cliente.bairro, cliente.cidade, cliente.uf]
+      cliente.bairro, cliente.cidade, cliente.uf,
+      frete?.centavos ?? null, frete?.id ?? null, frete?.nome ?? '', frete?.prazoDias ?? null]
   );
   const valores = itens.flatMap((item, posicao) => [
     pedido.id, posicao, item.produtoId, item.slug, item.nome, item.cor, item.tamanho, item.qtd, item.precoCentavos,

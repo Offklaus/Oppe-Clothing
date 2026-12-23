@@ -6,8 +6,9 @@ import * as repoEstoque from '../repos/estoque.js';
 import { emTransacao } from '../db/pool.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
 import { urlDaImagem } from './armazenamento.js';
+import { freteLigado, medidasPreenchidas, vencimentoDaChave } from './frete.js';
 import {
-  ESTOQUE_MAXIMO, FOTOS_EXTRAS, LADOS, LADOS_EXTRA, LIMITE_QTD, PRIMEIRA_FOTO_EXTRA, UFS, centavosParaCampo, formatarCodigo, formatarWhatsapp, gerarSlug, normalizarInstagram, normalizarWhatsapp,
+  ESTOQUE_MAXIMO, FOTOS_EXTRAS, LADOS, LADOS_EXTRA, LIMITE_QTD, PRIMEIRA_FOTO_EXTRA, UFS, centavosParaCampo, formatarCep, formatarCodigo, formatarWhatsapp, gerarSlug, normalizarInstagram, normalizarWhatsapp,
   paraCentavos, plural, precoTexto, temMarcador
 } from './formatos.js';
 
@@ -420,7 +421,19 @@ export async function removerColecao(db, id) {
   return c;
 }
 
-export async function lojaAdmin(db) {
+const campoNumerico = (n) => (n == null ? '' : String(n));
+
+function situacaoDoFrete(loja, config) {
+  if (freteLigado(config, loja)) {
+    return config.frete.ambiente === 'producao'
+      ? 'Ligado: o cliente vê as opções e os preços ao informar o CEP.'
+      : 'Ligado em modo de teste: os preços podem não ser os reais.';
+  }
+  if (medidasPreenchidas(loja)) return 'Desligado: falta a chave de acesso no servidor. O frete continua combinado pelo WhatsApp.';
+  return 'Desligado: preencha os campos abaixo. Enquanto isso, o frete é combinado pelo WhatsApp.';
+}
+
+export async function lojaAdmin(db, config) {
   const [l, produtos] = await Promise.all([repoLoja.obter(db), repoProdutos.listarTodos(db)]);
   return {
     whatsapp: formatarWhatsapp(l.whatsapp_numero) ?? '',
@@ -434,14 +447,22 @@ export async function lojaAdmin(db) {
     sobre: l.sobre,
     medidas: l.medidas,
     mensagens: { saudacao: '', pedido: '', fechamento: '', contato: '', ...l.mensagens },
+    frete: {
+      cep: formatarCep(l.cep_origem),
+      pesoGramas: campoNumerico(l.pacote_peso_gramas),
+      alturaCm: campoNumerico(l.pacote_altura_cm),
+      larguraCm: campoNumerico(l.pacote_largura_cm),
+      comprimentoCm: campoNumerico(l.pacote_comprimento_cm)
+    },
     destaqueProdutoId: l.destaque_produto_id,
     opcoes: {
+      freteSituacao: situacaoDoFrete(l, config),
       produtos: produtos.map((p) => ({ id: p.id, nome: `${p.nome} — ${p.cor}` }))
     }
   };
 }
 
-export async function salvarLoja(db, dados) {
+export async function salvarLoja(db, dados, config) {
   const normalizado = {
     ...dados,
     whatsapp: normalizarWhatsapp(dados.whatsapp),
@@ -453,10 +474,27 @@ export async function salvarLoja(db, dados) {
     throw camposInvalidos({ destaqueProdutoId: 'Peça não encontrada.' });
   }
   await repoLoja.atualizar(db, normalizado);
-  return lojaAdmin(db);
+  return lojaAdmin(db, config);
 }
 
-export async function resumoAdmin(db, { siteUrl, producao }) {
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+function pendenciasDoFrete(loja, config) {
+  if (!config.frete) return [];
+  const lista = [];
+  const vencimento = vencimentoDaChave(config.frete.token);
+  const dias = vencimento ? Math.ceil((vencimento - Date.now()) / DIA_MS) : null;
+  if (dias != null && dias <= 0) lista.push(['A chave do cálculo de frete venceu. Gere outra e troque no servidor.', null]);
+  else if (dias != null && dias <= 30) lista.push([`A chave do cálculo de frete vence em ${plural(dias, 'dia', 'dias')}. Gere outra e troque no servidor.`, null]);
+  if (!medidasPreenchidas(loja)) lista.push(['Preencha o CEP de envio e as medidas do pacote para ligar o cálculo de frete.', '/admin/loja']);
+  else if (/frete/i.test(loja.mensagens?.fechamento ?? '')) {
+    lista.push(['O frete já é calculado no site, mas a mensagem de fechamento do pedido ainda fala dele. Confira o texto.', '/admin/loja']);
+  }
+  return lista;
+}
+
+export async function resumoAdmin(db, config) {
+  const { siteUrl, producao } = config;
   const [loja, produtos, colecoes, pedidosPorStatus] = await Promise.all([
     repoLoja.obter(db), repoProdutos.listarTodos(db), repoColecoes.listarTodas(db), repoPedidos.contarPorStatus(db)
   ]);
@@ -480,6 +518,7 @@ export async function resumoAdmin(db, { siteUrl, producao }) {
   if (!loja.malha || temMarcador(loja.malha)) avisar('Preencha a composição da malha.', '/admin/loja');
   if (temMarcador(JSON.stringify(loja.medidas))) avisar('Preencha a tabela de medidas.', '/admin/loja');
   if (!loja.sobre || temMarcador(loja.sobre)) avisar('Escreva a história da Oppe (seção Sobre).', '/admin/loja');
+  for (const [texto, link] of pendenciasDoFrete(loja, config)) avisar(texto, link);
   if (producao && /localhost|127\.0\.0\.1/.test(siteUrl)) avisar('Configure SITE_URL com o domínio da loja no servidor.', null);
 
   return {

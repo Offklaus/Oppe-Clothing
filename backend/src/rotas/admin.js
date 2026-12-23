@@ -204,10 +204,10 @@ export function rotasAdmin({ pool, config, limiteLogin = 10 }) {
     res.json(p);
   });
 
-  r.get('/loja', async (req, res) => res.json(await catalogo.lojaAdmin(pool)));
+  r.get('/loja', async (req, res) => res.json(await catalogo.lojaAdmin(pool, config)));
 
   r.put('/loja', async (req, res) => {
-    const loja = await catalogo.salvarLoja(pool, validar(esquemas.esquemaLoja, req.body));
+    const loja = await catalogo.salvarLoja(pool, validar(esquemas.esquemaLoja, req.body), config);
     await registrar(req, 'loja_editada', 'loja');
     res.json(loja);
   });

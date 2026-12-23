@@ -126,6 +126,7 @@ export default function AcompanharPage() {
                 </li>
               ))}
             </ul>
+            {pedido.freteTexto && <p className="acompanhar__frete">Frete — {pedido.freteTexto}</p>}
             <div className="acompanhar__total">
               <span>{pedido.rotuloPecas.toUpperCase()}</span>
               <strong>{pedido.totalTexto}</strong>
