@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { doisDigitos } from '../../lib/formato.js';
+import Cabide, { DefinicoesDoCabide, Gancho, modeloDaFoto } from './Cabide.jsx';
 import './Varal.css';
 
-const DE_LADO = -56;
+const DE_LADO = -60;
 const encaixar = (a) => Math.round(a / 180) * 180;
 const voltaInteira = (a) => Math.round(a / 360) * 360;
 
@@ -79,19 +80,20 @@ export default function Varal({ produtos, destaqueId }) {
           </span>
         </div>
         <div className="varal__trilho" aria-hidden="true" />
+        <DefinicoesDoCabide />
 
         <ul className="varal__track" aria-hidden="true">
           {produtos.map((p, i) => {
             const ativo = i === idx;
             const distancia = distanciaNoTrilho(i, idx, n);
             const trocouDePonta = Math.abs(distancia - distanciaNoTrilho(i, anterior, n)) > n / 2;
-            const eventos = ativo ? {
+            const eventos = {
               onPointerDown: aoPressionar,
               onPointerMove: aoMover,
               onPointerUp: aoSoltar,
               onPointerCancel: aoSoltar,
               onLostPointerCapture: aoSoltar
-            } : {};
+            };
             return (
               <li
                 key={p.id}
@@ -104,10 +106,8 @@ export default function Varal({ produtos, destaqueId }) {
                 }}
               >
                 <div className="varal__balanco">
-                  <svg className="varal__gancho" viewBox="0 0 24 60" aria-hidden="true">
-                    <path d="M12 60V46C12 36 18 35 18 24V9C18 2 10 1 8 6" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-                  </svg>
-                  <div className={`varal__card3d${ativo && modo === 'arrastando' ? ' is-dragging' : ''}`} {...eventos}>
+                  <Gancho />
+                  <div className="varal__card3d">
                     <div
                       className="varal__rot"
                       style={{
@@ -115,23 +115,28 @@ export default function Varal({ produtos, destaqueId }) {
                         transition: ativo ? TRANSICAO[modo] : undefined
                       }}
                     >
-                      <svg className="varal__cabide" viewBox="0 0 100 40" aria-hidden="true">
-                        <path d="M47.6 1.5Q50 0 52.4 1.5Q54 7 60 14L77 33Q79 36 75.5 36H24.5Q21 36 23 33L40 14Q46 7 47.6 1.5Z" fill="currentColor" />
-                      </svg>
-                      <img className="face face--a" src={p.faces[0].img} alt="" draggable={false} width="1000" height="1000" />
-                      <img className="face face--b" src={p.faces[1].img} alt="" draggable={false} width="1000" height="1000" />
+                      {['a', 'b'].map((letra, f) => {
+                        const modelo = modeloDaFoto(p.faces[f], p.cor);
+                        return (
+                          <Fragment key={letra}>
+                            <Cabide modelo={modelo} lado={letra} />
+                            <img className={`face face--${letra} face--${modelo.tecido}`} src={p.faces[f].img} alt="" draggable={false} width="1000" height="1000" />
+                          </Fragment>
+                        );
+                      })}
+                      {!ativo && (
+                        <button
+                          type="button"
+                          className="varal__pick"
+                          tabIndex={-1}
+                          onClick={(e) => { if (e.detail < 2) ir(i); }}
+                          aria-label={`Ver ${p.nome} (${p.cor}) na arara`}
+                        />
+                      )}
                     </div>
+                    {ativo && <div className={`varal__pega${modo === 'arrastando' ? ' is-dragging' : ''}`} {...eventos} />}
                   </div>
                 </div>
-                {!ativo && (
-                  <button
-                    type="button"
-                    className="varal__pick"
-                    tabIndex={-1}
-                    onClick={() => ir(i)}
-                    aria-label={`Ver ${p.nome} (${p.cor}) na arara`}
-                  />
-                )}
               </li>
             );
           })}

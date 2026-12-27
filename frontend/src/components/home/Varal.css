@@ -1,8 +1,9 @@
 .varal {
   grid-area: varal;
-  --v-active: 430px; --v-abre: 232px; --v-passo: 74px; --v-trilho: 58px; --v-cano: 14px; --v-gancho: 58px;
-  --v-persp: 1400px;
-  position: relative; min-width: 0; min-height: 728px;
+  --v-active: 330px; --v-abre: 250px; --v-passo: 70px; --v-trilho: 60px; --v-cano: 12px; --v-gancho: 52px;
+  --v-persp: 1400px; --v-menor: 0.84;
+  --v-contorno: polygon(41% 4%, 59% 4%, 73% 10%, 83% 20%, 95% 40%, 82% 50%, 77.5% 60%, 78% 96%, 22% 96%, 22.5% 60%, 18% 50%, 5% 40%, 17% 20%, 27% 10%);
+  position: relative; min-width: 0; min-height: 648px;
   background: var(--concreto); overflow: hidden;
 }
 .varal__stage { position: absolute; inset: 0; }
@@ -26,7 +27,7 @@
 .varal__item {
   position: absolute; top: 0; left: calc(var(--v-active) / -2); width: var(--v-active);
   transform-origin: 50% 0; pointer-events: none;
-  transform: translateX(calc(var(--s) * (var(--v-abre) + var(--m) * var(--v-passo)))) scale(0.88);
+  transform: translateX(calc(var(--s) * (var(--v-abre) + var(--m) * var(--v-passo)))) scale(var(--v-menor));
   transition: transform 0.75s var(--ease-out);
 }
 .varal__item.is-active { transform: none; }
@@ -46,29 +47,40 @@
   100% { transform: rotate(0deg); }
 }
 
-.varal__gancho { display: block; height: var(--v-gancho); width: auto; margin: 0 auto; color: #1c1c1c; }
-.varal__cabide {
-  position: absolute; left: 0; top: -1px; width: 100%; height: auto; color: #1c1c1c;
-  overflow: visible; pointer-events: none;
+.varal__gancho { display: block; height: var(--v-gancho); width: auto; margin: 0 auto; filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.25)); }
+.varal__definicoes { position: absolute; }
+.cabide {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
+.cabide--a { transform: translateZ(0.5px); }
+.cabide--b { transform: rotateY(180deg) translateZ(0.5px); }
+.cabide--a.cabide--dentro { transform: translateZ(1.5px); }
+.cabide--b.cabide--dentro { transform: rotateY(180deg) translateZ(1.5px); }
 
 .varal__card3d { position: relative; width: 100%; aspect-ratio: 1 / 1; perspective: var(--v-persp); }
-.is-active .varal__card3d { pointer-events: auto; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.is-active .varal__card3d.is-dragging { cursor: grabbing; }
+.varal__pega {
+  position: absolute; inset: 0; clip-path: var(--v-contorno);
+  pointer-events: auto; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.varal__pega.is-dragging { cursor: grabbing; }
 .varal__rot {
   position: relative; width: 100%; height: 100%;
   transform-style: preserve-3d; transition: transform 0.7s var(--ease-out);
 }
 .face {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  transform-origin: 50% 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   pointer-events: none; user-select: none; -webkit-user-drag: none;
   filter: drop-shadow(0 5px 9px rgba(0, 0, 0, 0.3));
 }
-.face--a { transform: translateZ(2px); }
-.face--b { transform: rotateY(180deg) translateZ(2px); }
+.face--a { transform: translateZ(1px); }
+.face--b { transform: rotateY(180deg) translateZ(1px); }
+.face--a.face--cru { transform: translate3d(0, -7.85%, 1px) scale(1.17); }
+.face--b.face--cru { transform: rotateY(180deg) translate3d(0, -7.85%, 1px) scale(1.17); }
 .varal__pick {
-  position: absolute; inset: 0 24%; z-index: 4; padding: 0; pointer-events: auto;
+  position: absolute; inset: 0; padding: 0; pointer-events: auto;
+  transform: translateZ(2px); clip-path: var(--v-contorno);
   border: 0; background: transparent; cursor: pointer;
 }
 
@@ -105,11 +117,11 @@
 
 @media (max-width: 759px) {
   .varal {
-    --v-active: 282px; --v-abre: 148px; --v-passo: 46px; --v-trilho: 46px; --v-cano: 11px; --v-gancho: 44px; --v-persp: 1200px;
+    --v-active: 244px; --v-abre: 166px; --v-passo: 46px; --v-trilho: 46px; --v-cano: 10px; --v-gancho: 42px; --v-persp: 1200px;
     min-height: 0; margin: 4px calc(-1 * var(--gutter)) 0;
   }
-  .varal--vazio { min-height: 560px; }
-  .varal__stage { position: relative; height: 392px; overflow: hidden; }
+  .varal--vazio { min-height: 514px; }
+  .varal__stage { position: relative; height: 346px; overflow: hidden; }
   .varal__top { top: 14px; left: 14px; right: 14px; font-size: 11px; letter-spacing: 0.1em; gap: 8px; }
   .varal__hint-longa { display: none; }
   .varal__hint-curta { display: inline; }
