@@ -51,7 +51,9 @@ export const criarPedido = ({ chave, itens, cliente, frete }) => postar('/api/pe
 
 export const calcularFrete = ({ cep, itens }, sinal) => postar('/api/frete', { cep, itens }, sinal);
 
-export const consultarPedido = (codigo) => postar('/api/pedidos/consulta', { codigo });
+export const consultarPedido = (qual) => postar('/api/pedidos/consulta', qual);
+
+export const pagarPedido = (qual) => postar('/api/pagamentos', qual);
 
 export function novaChavePedido() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();

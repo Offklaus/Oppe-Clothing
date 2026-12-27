@@ -6,6 +6,7 @@ import Modal from '../ui/Modal.jsx';
 import Estrela from '../ui/Estrela.jsx';
 import SacolaItem from './SacolaItem.jsx';
 import FinalizarPedido from './FinalizarPedido.jsx';
+import BotaoPagar from '../pagamento/BotaoPagar.jsx';
 import './Sacola.css';
 
 const TITULOS = { sacola: 'Pedidos', dados: 'Finalizar pedido', criado: 'Pedido criado' };
@@ -59,13 +60,14 @@ export default function Sacola() {
     <Modal aberto={aberta} onFechar={fechar} className="bag" rotuloId="bag-titulo">
       <div className="bag__inner">
         <div className="bag__head">
-          <h2 className="bag__title" id="bag-titulo">{TITULOS[etapa] ?? TITULOS.sacola}</h2>
+          <h2 className="bag__title" id="bag-titulo">{etapa === 'criado' && ultimoPedido?.pagaNoSite ? 'Pagamento' : TITULOS[etapa] ?? TITULOS.sacola}</h2>
           <button ref={refFechar} type="button" className="icon-btn" onClick={fechar} aria-label="Fechar">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19" stroke="#0E0E0E" strokeWidth="2.4" fill="none" /></svg>
           </button>
         </div>
 
-        {etapa === 'criado' && ultimoPedido && <PedidoCriado pedido={ultimoPedido} onFechar={fechar} />}
+        {etapa === 'criado' && ultimoPedido?.pagaNoSite && <PagarPedido pedido={ultimoPedido} />}
+        {etapa === 'criado' && ultimoPedido && !ultimoPedido.pagaNoSite && <PedidoCriado pedido={ultimoPedido} onFechar={fechar} />}
 
         {etapa === 'dados' && !vazia && (
           <FinalizarPedido itens={itens} previa={previa} onVoltar={() => setEtapa('sacola')} onCriado={pedidoCriado} />
@@ -83,12 +85,12 @@ export default function Sacola() {
               {vazia && ultimoPedido && (
                 <div className="bag__ultimo">
                   <span>Seu último pedido</span>
-                  <strong className="bag__ultimo-codigo">#{ultimoPedido.codigo}</strong>
+                  {ultimoPedido.codigo && <strong className="bag__ultimo-codigo">#{ultimoPedido.codigo}</strong>}
                   <div className="bag__ultimo-acoes">
                     {ultimoPedido.whatsappUrl && (
                       <a className="btn" href={ultimoPedido.whatsappUrl} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
                     )}
-                    <Link className="btn" to={ultimoPedido.acompanharUrl} onClick={fechar}>Acompanhar</Link>
+                    <Link className="btn" to={ultimoPedido.acompanharUrl} onClick={fechar}>{ultimoPedido.codigo ? 'Acompanhar' : 'Ver pagamento'}</Link>
                   </div>
                 </div>
               )}
@@ -142,6 +144,21 @@ export default function Sacola() {
         )}
       </div>
     </Modal>
+  );
+}
+
+function PagarPedido({ pedido }) {
+  return (
+    <div className="bag__body bag__criado" role="status">
+      <div className="bag__codigo-caixa">
+        <span className="bag__codigo-rotulo">Total a pagar</span>
+        <strong className="bag__codigo">{pedido.totalTexto}</strong>
+      </div>
+      <p className="bag__passos-texto">
+        <strong>Falta só o pagamento.</strong> Assim que ele for aprovado, você recebe o código para acompanhar o pedido.
+      </p>
+      <BotaoPagar pedido={{ chave: pedido.chave }} venceEm={pedido.venceEm} />
+    </div>
   );
 }
 

@@ -29,6 +29,8 @@
 .acompanhar__status--pago, .acompanhar__status--em_preparacao, .acompanhar__status--enviado { background: var(--preto); color: var(--cru); }
 .acompanhar__status--cancelado { color: var(--grafite); border-color: var(--grafite); }
 .acompanhar__resumo { font-size: 17px; max-width: 60ch; }
+.acompanhar__pagamento { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+.acompanhar__aviso { padding: 14px 16px; background: var(--concreto-claro); font-size: 15px; }
 
 .etapas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .etapa { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 46px 14px 0 0; }

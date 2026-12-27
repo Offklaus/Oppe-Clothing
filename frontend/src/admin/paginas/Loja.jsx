@@ -7,13 +7,19 @@ const paraFormulario = (l) => ({
   whatsapp: l.whatsapp, instagram: l.instagram, precoPadrao: l.precoPadrao,
   tamanhos: l.tamanhos.join(', '),
   modelagem: l.modelagem, malha: l.malha, tecnicaEstampa: l.tecnicaEstampa, cuidados: l.cuidados, sobre: l.sobre,
-  medidas: l.medidas, mensagens: l.mensagens, frete: l.frete,
+  medidas: l.medidas, mensagens: l.mensagens, frete: l.frete, apagarDadosMeses: l.apagarDadosMeses,
   destaqueProdutoId: l.destaqueProdutoId == null ? '' : String(l.destaqueProdutoId)
 });
 
+function avisoDaLimpeza({ valor, atingidos } = {}) {
+  if (!valor) return 'Os dados ficam guardados até você apagar pedido por pedido.';
+  if (!atingidos) return 'Hoje nenhum pedido passou desse prazo.';
+  return `Atenção: ${atingidos} ${atingidos === 1 ? 'pedido já passou' : 'pedidos já passaram'} desse prazo e ${atingidos === 1 ? 'terá' : 'terão'} os dados apagados em até 6 horas depois de salvar. Não dá para desfazer.`;
+}
+
 export default function Loja() {
   const [form, setForm] = useState(null);
-  const [opcoes, setOpcoes] = useState({ produtos: [], freteSituacao: '' });
+  const [opcoes, setOpcoes] = useState({ produtos: [], freteSituacao: '', apagarDados: [] });
   const [erros, setErros] = useState({});
   const [mensagem, setMensagem] = useState('');
   const [aviso, setAviso] = useState('');
@@ -108,6 +114,21 @@ export default function Loja() {
             <Campo rotulo="Comprimento do pacote (cm)" inputMode="numeric" value={form.frete.comprimentoCm} onChange={mudarFrete('comprimentoCm')} erro={erros['frete.comprimentoCm']} maxLength={3} />
           </div>
           <p className="adm-texto">Valem para todas as peças. Se o pedido tiver mais de uma, o cálculo junta todas.</p>
+        </section>
+
+        <section className="adm-bloco">
+          <h2 className="adm-subtitulo">Dados dos clientes</h2>
+          <div className="adm-grade">
+            <Campo
+              rotulo="Apagar sozinho" opcoes={opcoes.apagarDados} value={form.apagarDadosMeses}
+              onChange={mudar('apagarDadosMeses')} erro={erros.apagarDadosMeses}
+              ajuda={avisoDaLimpeza(opcoes.apagarDados.find((o) => o.valor === form.apagarDadosMeses))}
+            />
+          </div>
+          <p className="adm-texto">
+            Conta a partir do dia em que o pedido foi entregue ou cancelado. Apaga nome, e-mail, WhatsApp, endereço, mensagem,
+            observações e rastreio. Ficam as peças, o valor e as datas.
+          </p>
         </section>
 
         <section className="adm-bloco">

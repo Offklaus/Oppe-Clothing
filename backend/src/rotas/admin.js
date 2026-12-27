@@ -36,11 +36,13 @@ const DESCRICOES = {
   usuario_editado: (d) => `alterou o admin ${d.email}`,
   senha_redefinida: (d) => `redefiniu a senha de ${d.email}`,
   senha_trocada: () => 'trocou a própria senha',
+  pedido_visto: (d) => `abriu o pedido #${d.codigo} e viu os dados do cliente`,
   pedido_editado: (d) => {
     const partes = [d.status, d.entrega && 'dados de entrega'].filter(Boolean);
     return `atualizou o pedido #${d.codigo}${partes.length ? ` (${partes.join(', ')})` : ''}`;
   },
-  dados_cliente_apagados: (d) => `apagou os dados do cliente do pedido #${d.codigo}`
+  dados_cliente_apagados: (d) => `apagou os dados do cliente do pedido #${d.codigo}`,
+  dados_antigos_apagados: (d) => `apagou sozinho os dados do cliente do pedido #${d.codigo} (prazo de ${d.prazo})`
 };
 
 export function rotasAdmin({ pool, config, limiteLogin = 10 }) {
@@ -187,11 +189,13 @@ export function rotasAdmin({ pool, config, limiteLogin = 10 }) {
     res.json(await pedidos.listarPedidosAdmin(pool, validar(esquemas.esquemaFiltroPedidos, req.query)));
   });
 
-  r.get('/pedidos/:id', async (req, res) => res.json(await pedidos.pedidoAdmin(pool, idNumerico(req))));
+  r.get('/pedidos/:id', async (req, res) => {
+    res.json(await pedidos.abrirPedido(pool, idNumerico(req), { usuario: req.admin, ip: req.ip }, config));
+  });
 
   r.put('/pedidos/:id', async (req, res) => {
     const dados = validar(esquemas.esquemaPedido, req.body);
-    const { pedido: p, mudouStatus } = await pedidos.atualizarPedido(pool, idNumerico(req), dados, req.admin);
+    const { pedido: p, mudouStatus } = await pedidos.atualizarPedido(pool, idNumerico(req), dados, req.admin, config);
     await registrar(req, 'pedido_editado', 'pedido', p.id, {
       codigo: p.codigo, status: mudouStatus ? p.statusRotulo : null, entrega: Boolean(dados.cliente)
     });
@@ -199,7 +203,7 @@ export function rotasAdmin({ pool, config, limiteLogin = 10 }) {
   });
 
   r.post('/pedidos/:id/apagar-dados', async (req, res) => {
-    const p = await pedidos.apagarDadosDoCliente(pool, idNumerico(req));
+    const p = await pedidos.apagarDadosDoCliente(pool, idNumerico(req), config);
     await registrar(req, 'dados_cliente_apagados', 'pedido', p.id, { codigo: p.codigo });
     res.json(p);
   });
@@ -240,11 +244,11 @@ export function rotasAdmin({ pool, config, limiteLogin = 10 }) {
   });
 
   r.get('/auditoria', async (req, res) => {
-    const lista = await repoAuditoria.listar(pool, 150);
+    const lista = await repoAuditoria.listar(pool, { limite: 150, ...validar(esquemas.esquemaFiltroAtividade, req.query) });
     res.json(lista.map((a) => ({
       id: a.id,
       quando: a.criado_em,
-      usuario: a.usuario ?? '—',
+      usuario: a.usuario ?? (a.acao === 'dados_antigos_apagados' ? 'Sistema' : '—'),
       descricao: (DESCRICOES[a.acao] ?? (() => a.acao))(a.detalhes ?? {}),
       ip: a.ip
     })));

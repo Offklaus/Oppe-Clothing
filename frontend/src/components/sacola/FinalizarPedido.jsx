@@ -50,7 +50,8 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
         else outros.push(texto);
       }
       setErros(doFormulario);
-      if (doFormulario.frete && falha.status === 409) recalcular();
+      const semOpcoes = frete.opcoes.length === 0 && frete.situacao !== 'calculando';
+      if (doFormulario.frete && (falha.status === 409 || semOpcoes)) recalcular();
       if (outros.length) setMensagem(outros.join(' '));
       else setMensagem(Object.keys(doFormulario).length ? 'Confira os campos destacados.' : falha.message);
     } finally {
@@ -66,7 +67,7 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
     <form ref={refForm} className="bag__form" onSubmit={enviar} noValidate>
       <div className="bag__body">
         <p className="bag__note bag__intro">
-          Preencha para a gente separar e entregar seu pedido. Depois você envia a mensagem pronta no WhatsApp.
+          Preencha para a gente separar e entregar seu pedido. No próximo passo você acerta o pagamento.
         </p>
         {mensagem && <p className="bag__alerta" role="alert">{mensagem}</p>}
 
@@ -127,7 +128,7 @@ export default function FinalizarPedido({ itens, previa, onVoltar, onCriado }) {
         )}
 
         <p className="bag__note">
-          Seus dados ficam só com a Oppe Clothing e servem para combinar o pagamento e entregar o pedido.{' '}
+          Seus dados ficam só com a Oppe Clothing e servem para cobrar e entregar o pedido.{' '}
           <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>
         </p>
       </div>

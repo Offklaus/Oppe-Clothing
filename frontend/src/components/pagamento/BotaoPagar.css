@@ -1,0 +1,4 @@
+.pagar { display: flex; flex-direction: column; gap: 8px; }
+.pagar__prazo { font-size: 15px; }
+.pagar__nota { font-size: 14px; color: var(--grafite); }
+.pagar__erro { color: var(--vinho); font-size: 15px; font-weight: 700; }

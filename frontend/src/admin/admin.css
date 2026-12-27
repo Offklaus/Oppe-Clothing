@@ -134,8 +134,12 @@
 .adm-cliente__rotulo { font-family: var(--f-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--grafite); margin-bottom: 4px; }
 .adm-historico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .adm-historico li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--concreto); font-size: 14px; }
-.adm-historico li:first-child strong { color: var(--vinho); }
+.adm-historico:not(.adm-historico--acessos) li:first-child strong { color: var(--vinho); }
 .adm-historico span { color: var(--grafite); white-space: nowrap; }
+.adm-atividade-filtro { max-width: 340px; margin-bottom: 20px; }
+.adm-historico--acessos strong { min-width: 0; overflow-wrap: anywhere; }
+.adm-historico--pagamentos div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.adm-historico--pagamentos code { font-family: var(--f-mono); font-size: 12px; color: var(--grafite); overflow-wrap: anywhere; }
 .adm-itens { list-style: none; margin: 0; padding: 0; }
 .adm-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--concreto); }
 .adm-item__info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

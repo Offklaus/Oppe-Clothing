@@ -52,7 +52,9 @@ function lerPagamento(env) {
   if (!['teste', 'producao'].includes(ambiente)) {
     throw new Error ('MERCADO_PAGO_AMBIENTE deve ser teste ou producao.');
   }
-  return Object.freeze({ token, ambiente });
+  if (!/^[\x21-\x7e]+$/.test(token)) throw new Error('MERCADO_PAGO_ACCESS_TOKEN inválido: copie a chave inteira, sem espaços.');
+  const segredo = String(env.MERCADO_PAGO_ASSINATURA ?? '').trim();
+  return Object.freeze({ token, ambiente, segredo, url: 'https://api.mercadopago.com' });
 }
 
 function lerFrete(env) {
@@ -70,6 +72,8 @@ function lerFrete(env) {
 export function montarConfig(env = process.env) {
   const producao = env.NODE_ENV === 'production';
   const siteUrl = lerOrigem(env.SITE_URL || 'http://localhost:5180', 'SITE_URL');
+  const pagamento = lerPagamento(env);
+  const pagamentoDeTesteBloqueado = producao && pagamento?.ambiente === 'teste';
 
   const origens = new Set([siteUrl]);
   for (const extra of (env.ORIGENS_EXTRAS ?? '').split(',')) if (extra.trim()) origens.add(lerOrigem(extra, 'ORIGENS_EXTRAS'));
@@ -91,7 +95,8 @@ export function montarConfig(env = process.env) {
     supabaseUrl: lerUrlSupabase(env.SUPABASE_URL),
     supabaseChave: String(env.SUPABASE_SECRET_KEY ?? '').trim(),
     supabaseBucket: lerBucket(env.SUPABASE_BUCKET),
-    pagamento: lerPagamento(env),
+    pagamento: pagamentoDeTesteBloqueado ? null : pagamento,
+    pagamentoDeTesteBloqueado,
     frete: lerFrete(env),
     pastaImagens: fileURLToPath(new URL('../public/images', import.meta.url)),
     pastaFrontend: fileURLToPath(new URL('../../frontend/dist', import.meta.url))

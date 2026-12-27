@@ -22,7 +22,7 @@ export async function subirServidor(pool, { config: ajustes = {}, limiteLogin = 
     pool,
     config: {
       ...config, producao: false, cookieSeguro: false, trustProxy: false,
-      siteUrl: 'https://oppe.exemplo', origensPermitidas: [ORIGEM], ...ajustes
+      siteUrl: 'https://oppe.exemplo', origensPermitidas: [ORIGEM], pagamento: null, frete: null, ...ajustes
     },
     limiteLogin,
     limiteApi: 10_000

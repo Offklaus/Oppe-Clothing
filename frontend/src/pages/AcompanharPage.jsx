@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { consultarPedido, LINK_CONTATO_WHATSAPP } from '../api/client.js';
+import BotaoPagar from '../components/pagamento/BotaoPagar.jsx';
 import '../components/acompanhar/Acompanhar.css';
 
 const diaMes = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 const dataCompleta = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+const ESPERA_CONFIRMACAO_MS = 5000;
+const MAXIMO_CONFERENCIAS = 12;
+const ESPERA_DO_PIX_MS = 15000;
+const MAXIMO_CONFERENCIAS_DO_PIX = 120;
+const CONFERENCIAS_SEM_BOTAO = 3;
 const LEITOR = { feita: 'concluída', atual: 'etapa atual', pendente: 'ainda não começou' };
+
+function tituloDoPedido({ codigo, cancelado }) {
+  if (codigo) return `#${codigo}`;
+  return cancelado ? 'Pedido cancelado' : 'Falta o pagamento';
+}
 
 export default function AcompanharPage() {
   const [params, setParams] = useSearchParams();
   const codigoNaUrl = params.get('codigo') ?? '';
+  const chaveNaUrl = params.get('pedido') ?? '';
+  const [voltouDoPagamento] = useState(() => params.has('order_id') || params.has('payment_id'));
+  const [conferencias, setConferencias] = useState(0);
   const [texto, setTexto] = useState(codigoNaUrl);
   const [estado, setEstado] = useState({ carregando: false, pedido: null, erro: '' });
   const refResultado = useRef(null);
@@ -17,11 +31,11 @@ export default function AcompanharPage() {
 
   useEffect(() => { document.title = 'Acompanhar pedido — Oppe Clothing'; }, []);
 
-  const consultar = useCallback(async (codigo) => {
+  const consultar = useCallback(async (qual) => {
     const esta = ++ultimaConsulta.current;
     setEstado({ carregando: true, pedido: null, erro: '' });
     try {
-      const pedido = await consultarPedido(codigo);
+      const pedido = await consultarPedido(qual);
       if (esta === ultimaConsulta.current) setEstado({ carregando: false, pedido, erro: '' });
     } catch (falha) {
       if (esta === ultimaConsulta.current) setEstado({ carregando: false, pedido: null, erro: falha.message });
@@ -30,14 +44,32 @@ export default function AcompanharPage() {
 
   useEffect(() => {
     setTexto(codigoNaUrl);
-    if (codigoNaUrl) consultar(codigoNaUrl);
+    if (chaveNaUrl) consultar({ chave: chaveNaUrl });
+    else if (codigoNaUrl) consultar({ codigo: codigoNaUrl });
     else {
       ultimaConsulta.current += 1;
       setEstado({ carregando: false, pedido: null, erro: '' });
     }
-  }, [codigoNaUrl, consultar]);
+  }, [chaveNaUrl, codigoNaUrl, consultar]);
 
-  useEffect(() => { if (estado.pedido) refResultado.current?.focus(); }, [estado.pedido]);
+  const feitoEm = estado.pedido?.feitoEm;
+  useEffect(() => { if (feitoEm) refResultado.current?.focus(); }, [feitoEm]);
+
+  const esperandoPix = Boolean(estado.pedido?.pagamento?.esperando);
+  const aguardando = Boolean(estado.pedido?.pagamento) && (voltouDoPagamento || esperandoPix || !estado.pedido.pagamento.podePagar);
+
+  useEffect(() => {
+    if (!aguardando || conferencias >= (esperandoPix ? MAXIMO_CONFERENCIAS_DO_PIX : MAXIMO_CONFERENCIAS)) return undefined;
+    const esta = ultimaConsulta.current;
+    const espera = setTimeout(async () => {
+      try {
+        const pedido = await consultarPedido(chaveNaUrl ? { chave: chaveNaUrl } : { codigo: codigoNaUrl });
+        if (esta === ultimaConsulta.current) setEstado((atual) => ({ ...atual, pedido }));
+      } catch { }
+      setConferencias((n) => n + 1);
+    }, conferencias < MAXIMO_CONFERENCIAS ? ESPERA_CONFIRMACAO_MS : ESPERA_DO_PIX_MS);
+    return () => clearTimeout(espera);
+  }, [aguardando, esperandoPix, conferencias, chaveNaUrl, codigoNaUrl]);
 
   function enviar(e) {
     e.preventDefault();
@@ -47,23 +79,26 @@ export default function AcompanharPage() {
       setEstado({ carregando: false, pedido: null, erro: 'Digite o código do pedido.' });
       return;
     }
-    if (codigo === codigoNaUrl) consultar(codigo);
+    if (codigo === codigoNaUrl && !chaveNaUrl) consultar({ codigo });
     else setParams({ codigo }, { replace: true });
   }
 
   const { carregando, pedido, erro } = estado;
+  const conferindo = voltouDoPagamento && pedido?.pagamento?.podePagar && !pedido.pagamento.aviso && conferencias < CONFERENCIAS_SEM_BOTAO;
 
   return (
     <div className="container acompanhar">
       <div className="acompanhar__topo">
         <span className="eyebrow">PEDIDOS ✦ ACOMPANHAR</span>
         <h1 className="display acompanhar__titulo">Acompanhar pedido</h1>
-        <p className="acompanhar__intro">
-          Digite o código que aparece na mensagem do seu pedido no WhatsApp (ex.: K7Q2-MX9P).
-        </p>
+        {!chaveNaUrl && (
+          <p className="acompanhar__intro">
+            Digite o código que você recebeu depois do pagamento (ex.: K7Q2-MX9P).
+          </p>
+        )}
       </div>
 
-      <form className="acompanhar__form" onSubmit={enviar} noValidate>
+      {!chaveNaUrl && <form className="acompanhar__form" onSubmit={enviar} noValidate>
         <label className="visually-hidden" htmlFor="codigo-pedido">Código do pedido</label>
         <input
           id="codigo-pedido"
@@ -81,7 +116,8 @@ export default function AcompanharPage() {
         <button type="submit" className="btn btn--dark btn--lg" disabled={carregando}>
           {carregando ? 'Consultando…' : 'Consultar'}
         </button>
-      </form>
+      </form>}
+      {chaveNaUrl && carregando && <p role="status">Consultando…</p>}
       {erro && <p className="acompanhar__erro" id="codigo-erro" role="alert">{erro}</p>}
 
       {pedido && (
@@ -89,12 +125,25 @@ export default function AcompanharPage() {
           <div className="acompanhar__cabeca">
             <div>
               <span className="acompanhar__rotulo">Pedido</span>
-              <h2 className="acompanhar__codigo" id="pedido-titulo">#{pedido.codigo}</h2>
+              <h2 className="acompanhar__codigo" id="pedido-titulo">{tituloDoPedido(pedido)}</h2>
               <span className="acompanhar__data">Feito em {dataCompleta(pedido.feitoEm)}</span>
             </div>
             <span className={`acompanhar__status acompanhar__status--${pedido.status}`}>{pedido.statusRotulo}</span>
           </div>
           <p className="acompanhar__resumo">{pedido.resumo}</p>
+          {chaveNaUrl && pedido.codigo && (
+            <p className="acompanhar__aviso" role="status">
+              Guarde o código <strong>#{pedido.codigo}</strong>. É com ele que você acompanha o pedido.
+            </p>
+          )}
+
+          {pedido.pagamento && (
+            <div className="acompanhar__pagamento">
+              {pedido.pagamento.aviso && <p className="acompanhar__aviso" role="status">{pedido.pagamento.aviso}</p>}
+              {conferindo && <p className="acompanhar__aviso" role="status">Estamos conferindo seu pagamento. Se você já pagou, aguarde um instante.</p>}
+              {pedido.pagamento.podePagar && !conferindo && <BotaoPagar pedido={chaveNaUrl ? { chave: chaveNaUrl } : { codigo: codigoNaUrl }} venceEm={pedido.venceEm} />}
+            </div>
+          )}
 
           {pedido.etapas.length > 0 && (
             <ol className="etapas">

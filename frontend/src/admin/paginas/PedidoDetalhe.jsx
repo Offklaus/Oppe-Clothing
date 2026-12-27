@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, useCarregar } from '../api.js';
 import Campo, { Alerta, Cabecalho } from '../componentes/Campo.jsx';
@@ -59,6 +59,7 @@ export default function PedidoDetalhe() {
 
           <div className="adm-pedido__lateral">
             <FormPedido key={`${pedido.id}-${pedido.dadosApagadosEm ?? ''}`} pedido={pedido} onSalvo={setSalvo} />
+            <Pagamentos pedido={pedido} />
             <section className="adm-bloco" aria-labelledby="historico-titulo">
               <h2 className="adm-subtitulo" id="historico-titulo">Histórico</h2>
               <ol className="adm-historico">
@@ -67,11 +68,54 @@ export default function PedidoDetalhe() {
                 ))}
               </ol>
             </section>
+            <Acessos lista={pedido.acessos} />
             {pedido.apagarDados && <ApagarDados pedido={pedido} onSalvo={setSalvo} />}
           </div>
         </div>
       )}
     </>
+  );
+}
+
+function Acessos({ lista }) {
+  if (lista.length === 0) return null;
+  return (
+    <section className="adm-bloco" aria-labelledby="acessos-titulo">
+      <h2 className="adm-subtitulo" id="acessos-titulo">Quem abriu este pedido</h2>
+      <ul className="adm-historico adm-historico--acessos">
+        {lista.map((a) => <li key={a.id}><strong>{a.usuario}</strong><span>{dataHora(a.quando)}</span></li>)}
+      </ul>
+      <p className="adm-texto">Quem abre de novo em menos de 30 minutos conta uma vez só.</p>
+    </section>
+  );
+}
+
+function Pagamentos({ pedido }) {
+  if (pedido.pagamentos.length === 0 && !pedido.vencimento) return null;
+  return (
+    <section className="adm-bloco" aria-labelledby="pagamentos-titulo">
+      <h2 className="adm-subtitulo" id="pagamentos-titulo">Pagamentos</h2>
+      <Alerta>{pedido.avisoPagamento}</Alerta>
+      {pedido.vencimento && (
+        <p className="adm-texto">
+          {pedido.status === 'cancelado'
+            ? `Não foi pago. O prazo era ${dataHora(pedido.vencimento)}.`
+            : `Se não for pago até ${dataHora(pedido.vencimento)}, o pedido é cancelado sozinho e as peças voltam ao estoque.`}
+        </p>
+      )}
+      <ul className="adm-historico adm-historico--pagamentos">
+        {pedido.pagamentos.map((p) => (
+          <li key={p.id}>
+            <div>
+              <strong>{p.situacaoRotulo}{p.teste && ' (teste)'}</strong>
+              <span>{p.valorTexto}</span>
+              {p.codigo && <code>{p.codigo}</code>}
+            </div>
+            <span>{dataHora(p.quando)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -186,30 +230,60 @@ function EditarEntrega({ pedido, onCancelar, onSalvo }) {
 }
 
 const camposDoForm = (p) => ({ status: p.status, rastreio: p.rastreio, observacao: p.observacao });
+const comecar = (p) => ({ form: camposDoForm(p), base: camposDoForm(p) });
+
+function juntar({ form, base }, pedido) {
+  const novo = camposDoForm(pedido);
+  const mexidos = Object.keys(novo).filter((c) => form[c] !== base[c]);
+  const guardar = (de) => Object.fromEntries(mexidos.map((c) => [c, de[c]]));
+  return { form: { ...novo, ...guardar(form) }, base: { ...novo, ...guardar(base) } };
+}
 
 function FormPedido({ pedido, onSalvo }) {
-  const [form, setForm] = useState(() => camposDoForm(pedido));
+  const [estado, setEstado] = useState(() => comecar(pedido));
   const [erros, setErros] = useState({});
   const [mensagem, setMensagem] = useState('');
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const { form, base } = estado;
 
-  const mudar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+  useEffect(() => { setEstado((atual) => juntar(atual, pedido)); }, [pedido]);
+
+  const mudar = (campo) => (e) => {
+    const { value } = e.target;
+    setEstado((atual) => ({ ...atual, form: { ...atual.form, [campo]: value } }));
+  };
+
+  async function atualizarSituacao() {
+    const recente = await api.get(`/pedidos/${pedido.id}`);
+    if (recente.status === base.status) return;
+    setEstado((atual) => ({
+      form: { ...atual.form, status: recente.status }, base: { ...atual.base, status: recente.status }
+    }));
+    onSalvo(recente);
+  }
 
   async function salvar(e) {
     e.preventDefault();
-    setSalvando(true);
     setErros({});
     setMensagem('');
     setAviso('');
+    const mudancas = Object.fromEntries(Object.entries(form).filter(([campo, valor]) => valor !== base[campo]));
+    if (Object.keys(mudancas).length === 0) {
+      setAviso('Nada mudou neste pedido.');
+      return;
+    }
+    if (mudancas.status) mudancas.statusAnterior = base.status;
+    setSalvando(true);
     try {
-      const atualizado = await api.put(`/pedidos/${pedido.id}`, form);
+      const atualizado = await api.put(`/pedidos/${pedido.id}`, mudancas);
+      setEstado(comecar(atualizado));
       onSalvo(atualizado);
-      setForm(camposDoForm(atualizado));
-      setAviso('Pedido atualizado. O cliente já vê a nova situação.');
+      setAviso(mudancas.status ? 'Pedido atualizado. O cliente já vê a nova situação.' : 'Pedido atualizado.');
     } catch (falha) {
       setErros(falha.campos ?? {});
       setMensagem(falha.message);
+      if (falha.status === 409) await atualizarSituacao().catch(() => {});
     } finally {
       setSalvando(false);
     }

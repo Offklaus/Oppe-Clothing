@@ -4,10 +4,15 @@ import * as repoLoja from '../repos/loja.js';
 import * as repoPedidos from '../repos/pedidos.js';
 import { emTransacao } from '../db/pool.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
+import * as repoAuditoria from '../repos/auditoria.js';
 import * as repoEstoque from '../repos/estoque.js';
 import { disponivel, precoDoProduto } from './catalogo.js';
 import { urlDaImagem } from './armazenamento.js';
 import { FreteIndisponivel, cotar, freteLigado, freteTexto, prazoTexto } from './frete.js';
+import {
+  PagamentoIndisponivel, abrirCobranca, conferirPagamentos, encerrarCobrancas, foiPago, novoVencimento, pagamentosParaAdmin,
+  podePagar, situacaoParaCliente, temPagamentoEmAberto, venceu
+} from './pagamento.js';
 import {
   LIMITE_QTD, UFS, formatarBRL, formatarCep, formatarCodigo, formatarWhatsapp, linkWhatsapp, plural, precoTexto
 } from './formatos.js';
@@ -160,9 +165,13 @@ async function conferirFrete(config, loja, linhas, cep, escolhido) {
   return opcao;
 }
 
-const avisoDaEntrega = (ligado) => (ligado
-  ? 'No próximo passo você informa seus dados e escolhe a entrega: o frete é calculado pelo CEP. O pagamento você combina com a loja pelo WhatsApp.'
-  : 'No próximo passo você informa seus dados de entrega. Frete e pagamento você combina com a loja pelo WhatsApp.');
+function avisoDaEntrega(calculaFrete, pagaNoSite) {
+  if (!calculaFrete) return 'No próximo passo você informa seus dados de entrega. Frete e pagamento você combina com a loja pelo WhatsApp.';
+  const entrega = 'No próximo passo você informa seus dados e escolhe a entrega: o frete é calculado pelo CEP.';
+  return pagaNoSite
+    ? `${entrega} Depois de confirmar, você paga pelo Mercado Pago.`
+    : `${entrega} O pagamento você combina com a loja pelo WhatsApp.`;
+}
 
 export async function previa(db, itens, config) {
   conferirLista(itens);
@@ -174,6 +183,7 @@ export async function previa(db, itens, config) {
   const contexto = await carregar(db, itens);
   const { linhas, removidos, avisos } = normalizar(itens, contexto, false);
   const { pecas, totalCentavos } = somar(linhas, contexto.loja);
+  const calculaFrete = freteLigado(config, contexto.loja);
 
   return {
     itens: linhas.map(({ produto, tamanho, qtd }) => {
@@ -196,8 +206,8 @@ export async function previa(db, itens, config) {
     rotuloPecas: plural(pecas, 'PEÇA', 'PEÇAS'),
     totalTexto: totalCentavos == null ? 'A combinar' : formatarBRL(totalCentavos),
     podeFinalizar: linhas.length > 0,
-    calculaFrete: freteLigado(config, contexto.loja),
-    avisoEntrega: avisoDaEntrega(freteLigado(config, contexto.loja))
+    calculaFrete,
+    avisoEntrega: avisoDaEntrega(calculaFrete, Boolean(config.pagamento) && totalCentavos > 0)
   };
 }
 
@@ -225,12 +235,18 @@ function montarMensagem({ linhas, loja, pecas, totalCentavos, siteUrl, codigo, c
   return texto.join('\n');
 }
 
-const respostaDoPedido = (codigo, mensagem, loja, novo) => ({
-  codigo: formatarCodigo(codigo),
-  novo,
-  whatsappUrl: linkWhatsapp(loja.whatsapp_numero, mensagem),
-  acompanharUrl: `/acompanhar?codigo=${codigo}`
-});
+function respostaDoPedido({ codigo, chave, mensagem, total_centavos: total, vence_em: venceEm }, loja, novo, pagaNoSite) {
+  if (pagaNoSite) {
+    return { novo, pagaNoSite, chave, venceEm, totalTexto: totalTexto(total), acompanharUrl: `/acompanhar?pedido=${chave}` };
+  }
+  return {
+    novo,
+    pagaNoSite,
+    codigo: formatarCodigo(codigo),
+    whatsappUrl: linkWhatsapp(loja.whatsapp_numero, mensagem),
+    acompanharUrl: `/acompanhar?codigo=${codigo}`
+  };
+}
 
 export async function criarPedido(pool, { chave, itens, cliente, frete: escolhido }, config) {
   const { siteUrl } = config;
@@ -240,7 +256,11 @@ export async function criarPedido(pool, { chave, itens, cliente, frete: escolhid
     if (existente.cliente_email !== cliente.email || existente.cliente_telefone !== cliente.telefone) {
       throw new ErroHttp(409, 'Não foi possível concluir este pedido. Recarregue a página e tente de novo.');
     }
-    return respostaDoPedido(existente.codigo, existente.mensagem, await repoLoja.obter(pool), false);
+    const pagaNoSite = podePagar(config, existente);
+    if (!pagaNoSite && existente.vence_em && ['novo', 'cancelado'].includes(existente.status)) {
+      throw new ErroHttp(409, 'O prazo para pagar este pedido terminou. Recarregue a página e faça um novo pedido.');
+    }
+    return respostaDoPedido(existente, await repoLoja.obter(pool), false, pagaNoSite);
   };
   const repetido = await jaFeito();
   if (repetido) return repetido;
@@ -258,13 +278,18 @@ export async function criarPedido(pool, { chave, itens, cliente, frete: escolhid
     reservado: Boolean(produto.controla_estoque)
   }));
 
+  const pagaNoSite = podePagar(config, {
+    status: 'novo', cliente_email: cliente.email, frete_centavos: frete?.centavos ?? null, total_centavos: totalCentavos
+  });
+  const venceEm = pagaNoSite ? novoVencimento() : null;
+
   for (let tentativa = 1; ; tentativa++) {
     const codigo = gerarCodigo();
     const mensagem = montarMensagem({ linhas, loja: contexto.loja, pecas, totalCentavos, siteUrl, codigo, cliente, frete });
     try {
       await emTransacao(pool, async (db) => {
         const { id: pedidoId } = await repoPedidos.criar(db, {
-          codigo, chave, pecas, totalCentavos, mensagem, cliente, itens: copiaDasPecas, frete
+          codigo, chave, pecas, totalCentavos, mensagem, cliente, itens: copiaDasPecas, frete, venceEm
         });
         for (const peca of repoEstoque.ordenarParaTravar(copiaDasPecas.filter((x) => x.reservado))) {
           const saldo = await repoEstoque.retirar(db, { ...peca, motivo: 'pedido', pedidoId });
@@ -273,7 +298,7 @@ export async function criarPedido(pool, { chave, itens, cliente, frete: escolhid
           }
         }
       });
-      return respostaDoPedido(codigo, mensagem, contexto.loja, true);
+      return respostaDoPedido({ codigo, chave, mensagem, total_centavos: totalCentavos, vence_em: venceEm }, contexto.loja, true, pagaNoSite);
     } catch (erro) {
       if (erro.code !== '23505') throw erro;
       if (erro.constraint === 'pedidos_chave_key') return jaFeito();
@@ -326,19 +351,65 @@ function etapasDoPedido(p) {
 
 const naoAchado = () => new ErroHttp(404, 'Não encontramos um pedido com esse código. Confira e tente de novo.');
 
-export async function consultarPedido(db, texto) {
-  const codigo = normalizarCodigo(texto);
-  if (!codigo) throw naoAchado();
-  const p = await repoPedidos.obterPorCodigo(db, codigo);
+async function achar(db, { codigo: texto, chave }) {
+  const codigo = chave ? null : normalizarCodigo(texto);
+  let p = null;
+  if (chave) p = await repoPedidos.obterPorChave(db, chave);
+  else if (codigo) p = await repoPedidos.obterPorCodigo(db, codigo);
   if (!p) throw naoAchado();
+  return p;
+}
+
+export async function pagarPedido(pool, qual, config) {
+  const { id } = await achar(pool, qual);
+  return abrirCobranca(pool, config, id);
+}
+
+function resumoParaCliente(status, pagamento, semPagar) {
+  if (pagamento) return 'Assim que o pagamento for aprovado, você recebe o código do pedido e a gente começa a preparar.';
+  if (semPagar) return 'Este pedido foi cancelado porque o pagamento não foi feito. Se ainda quiser as peças, faça um novo pedido.';
+  return RESUMO_CLIENTE[status];
+}
+
+export async function vencerPedido(pool, config, id) {
+  const pedido = await repoPedidos.obter(pool, id);
+  if (!pedido || !venceu(pedido)) return false;
+  await encerrarCobrancas(pool, config, id);
+  return emTransacao(pool, async (db) => {
+    const atual = await repoPedidos.travar(db, id);
+    if (!venceu(atual) || await temPagamentoEmAberto(db, config, id)) return false;
+    await repoPedidos.atualizar(db, id, { status: 'cancelado' }, atual.status);
+    await devolverAoEstoque(db, id, null);
+    return true;
+  });
+}
+
+async function tentarVencer(pool, config, id) {
+  try {
+    await vencerPedido(pool, config, id);
+  } catch (erro) {
+    if (!(erro instanceof PagamentoIndisponivel)) throw erro;
+  }
+}
+
+export async function consultarPedido(pool, qual, config) {
+  const achado = await achar(pool, qual);
+  const { id } = achado;
+  if (venceu(achado)) await tentarVencer(pool, config, id);
+  else await conferirPagamentos(pool, config, id);
+  const p = await repoPedidos.obter(pool, id);
+  const pagamento = await situacaoParaCliente(pool, config, p);
   const cancelado = p.status === 'cancelado';
+  const semPagar = cancelado && Boolean(p.vence_em) && !await foiPago(pool, p);
   return {
-    codigo: formatarCodigo(p.codigo),
+    codigo: pagamento || semPagar ? null : formatarCodigo(p.codigo),
     feitoEm: p.criado_em,
     status: p.status,
     statusRotulo: STATUS[p.status],
     cancelado,
-    resumo: RESUMO_CLIENTE[p.status],
+    resumo: resumoParaCliente(p.status, pagamento, semPagar),
+    venceEm: pagamento?.podePagar ? p.vence_em : null,
+    pagamento,
     etapas: cancelado ? [] : etapasDoPedido(p),
     rastreio: ['enviado', 'entregue'].includes(p.status) && p.codigo_rastreio ? p.codigo_rastreio : null,
     itens: p.itens.map((i) => ({
@@ -416,7 +487,23 @@ function apagarDados(p) {
   };
 }
 
-export async function pedidoAdmin(db, id) {
+const MINUTOS_ENTRE_ACESSOS = 30;
+
+export async function abrirPedido(pool, id, { usuario, ip }, config) {
+  await emTransacao(pool, async (db) => {
+    const atual = await repoPedidos.travar(db, id);
+    if (!atual) throw naoEncontrado('Pedido');
+    if (atual.dados_apagados_em) return;
+    if (await repoAuditoria.viuHaPouco(db, { usuarioId: usuario.id, pedidoId: id, minutos: MINUTOS_ENTRE_ACESSOS })) return;
+    await repoAuditoria.registrar(db, {
+      usuario, acao: 'pedido_visto', entidade: 'pedido', entidadeId: id, detalhes: { codigo: formatarCodigo(atual.codigo) }, ip
+    });
+  });
+  await conferirPagamentos(pool, config, id, { painel: true });
+  return pedidoAdmin(pool, id, config);
+}
+
+export async function pedidoAdmin(db, id, config) {
   const p = await repoPedidos.obter(db, id);
   if (!p) throw naoEncontrado('Pedido');
   const apagado = Boolean(p.dados_apagados_em);
@@ -467,28 +554,40 @@ export async function pedidoAdmin(db, id) {
     mensagem: p.mensagem,
     rastreio: p.codigo_rastreio,
     observacao: p.observacao,
+    ...await pagamentosParaAdmin(db, config, p),
+    vencimento: p.vence_em && ['novo', 'cancelado'].includes(p.status) && !await foiPago(db, p) ? p.vence_em : null,
+    acessos: (await repoAuditoria.listarAcessos(db, id)).map((a) => ({ id: a.id, usuario: a.usuario ?? '—', quando: a.criado_em })),
     historico: p.eventos.map((e) => ({ statusRotulo: STATUS[e.status], quando: e.criado_em })).reverse(),
     acompanharUrl: `/acompanhar?codigo=${p.codigo}`
   };
 }
 
-export async function atualizarPedido(pool, id, dados, usuario = null) {
+export async function atualizarPedido(pool, id, { statusAnterior, ...dados }, usuario, config) {
   if (!Object.values(dados).some((v) => v !== undefined)) throw new ErroHttp(400, 'Nada para alterar.');
   const mudou = await emTransacao(pool, async (db) => {
     const atual = await repoPedidos.travar(db, id);
     if (!atual) throw naoEncontrado('Pedido');
+    if (dados.status && statusAnterior && atual.status !== statusAnterior) {
+      throw new ErroHttp(409, `Este pedido mudou para "${STATUS[atual.status]}" enquanto a página estava aberta. Confira e salve de novo.`);
+    }
     if (dados.cliente && atual.dados_apagados_em) {
       throw new ErroHttp(409, 'Os dados do cliente deste pedido foram apagados e não podem ser preenchidos de novo.');
     }
     const mudouStatus = await repoPedidos.atualizar(db, id, dados, atual.status);
     if (mudouStatus && dados.status === 'cancelado') await devolverAoEstoque(db, id, usuario);
     else if (mudouStatus && atual.status === 'cancelado') await retirarDeNovo(db, id, usuario);
+    if (mudouStatus && dados.status === 'novo' && atual.vence_em) await repoPedidos.mudarVencimento(db, id, novoVencimento());
     return mudouStatus;
   });
-  return { pedido: await pedidoAdmin(pool, id), mudouStatus: mudou };
+  if (mudou && dados.status !== 'novo') {
+    await encerrarCobrancas(pool, config, id).catch((erro) => {
+      console.error(`Pedido ${id}: ${dados.status}, mas a cobrança não foi encerrada (${erro.message}).`);
+    });
+  }
+  return { pedido: await pedidoAdmin(pool, id, config), mudouStatus: mudou };
 }
 
-export async function apagarDadosDoCliente(pool, id) {
+export async function apagarDadosDoCliente(pool, id, config) {
   await emTransacao(pool, async (db) => {
     const atual = await repoPedidos.travar(db, id);
     if (!atual) throw naoEncontrado('Pedido');
@@ -498,7 +597,7 @@ export async function apagarDadosDoCliente(pool, id) {
     }
     await repoPedidos.apagarDadosDoCliente(db, id);
   });
-  return pedidoAdmin(pool, id);
+  return pedidoAdmin(pool, id, config);
 }
 
 async function pecasDoEstoque(db, pedidoId, incluir) {

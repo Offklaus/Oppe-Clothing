@@ -122,7 +122,8 @@
 .bag__codigo-rotulo { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pedra); }
 .bag__codigo { font-family: var(--f-display); font-weight: 400; font-size: 46px; line-height: 1; letter-spacing: 0.04em; }
 .bag__passos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--grafite); }
-.bag__passos strong { color: var(--preto); }
+.bag__passos strong, .bag__passos-texto strong { color: var(--preto); }
+.bag__passos-texto { font-size: 15px; color: var(--grafite); }
 
 @media (max-width: 759px) {
   .bag__head, .bag__body, .bag__foot { padding-inline: 16px; }

@@ -7,6 +7,8 @@ import { emTransacao } from '../db/pool.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
 import { urlDaImagem } from './armazenamento.js';
 import { freteLigado, medidasPreenchidas, vencimentoDaChave } from './frete.js';
+import { PRAZOS_PARA_APAGAR, opcoesDeLimpeza } from './limpeza.js';
+import { pendenciasDoPagamento } from './pagamento.js';
 import {
   ESTOQUE_MAXIMO, FOTOS_EXTRAS, LADOS, LADOS_EXTRA, LIMITE_QTD, PRIMEIRA_FOTO_EXTRA, UFS, centavosParaCampo, formatarCep, formatarCodigo, formatarWhatsapp, gerarSlug, normalizarInstagram, normalizarWhatsapp,
   paraCentavos, plural, precoTexto, temMarcador
@@ -89,7 +91,8 @@ export async function lojaPublica(db) {
     destaqueId: destaque?.slug ?? null,
     colecaoDestaque,
     qtdMaxima: LIMITE_QTD,
-    ufs: UFS
+    ufs: UFS,
+    prazoDosDados: PRAZOS_PARA_APAGAR[loja.apagar_dados_meses] ?? null
   };
 }
 
@@ -434,7 +437,7 @@ function situacaoDoFrete(loja, config) {
 }
 
 export async function lojaAdmin(db, config) {
-  const [l, produtos] = await Promise.all([repoLoja.obter(db), repoProdutos.listarTodos(db)]);
+  const [l, produtos, limpeza] = await Promise.all([repoLoja.obter(db), repoProdutos.listarTodos(db), opcoesDeLimpeza(db)]);
   return {
     whatsapp: formatarWhatsapp(l.whatsapp_numero) ?? '',
     instagram: l.instagram ? `@${l.instagram}` : '',
@@ -454,8 +457,10 @@ export async function lojaAdmin(db, config) {
       larguraCm: campoNumerico(l.pacote_largura_cm),
       comprimentoCm: campoNumerico(l.pacote_comprimento_cm)
     },
+    apagarDadosMeses: campoNumerico(l.apagar_dados_meses),
     destaqueProdutoId: l.destaque_produto_id,
     opcoes: {
+      apagarDados: limpeza,
       freteSituacao: situacaoDoFrete(l, config),
       produtos: produtos.map((p) => ({ id: p.id, nome: `${p.nome} — ${p.cor}` }))
     }
@@ -503,6 +508,7 @@ export async function resumoAdmin(db, config) {
   const pedidosNovos = pedidosPorStatus.novo ?? 0;
 
   if (pedidosNovos) avisar(`${plural(pedidosNovos, 'pedido aguardando', 'pedidos aguardando')} pagamento.`, '/admin/pedidos?status=novo');
+  for (const [texto, link] of await pendenciasDoPagamento(db, config)) avisar(texto, link);
   const comEsgotado = produtos.filter((p) => p.ativo && tamanhosEsgotados(p, loja).length).length;
   if (comEsgotado) avisar(`${plural(comEsgotado, 'peça tem', 'peças têm')} tamanho esgotado. Reponha o estoque ou confira.`, '/admin/produtos');
   const destaqueEsgotado = produtos.find((p) => p.id === loja.destaque_produto_id && pecaEsgotada(p, loja));

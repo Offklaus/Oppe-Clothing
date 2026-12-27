@@ -1,6 +1,6 @@
 # Oppe Clothing — catálogo e painel
 
-Site-catálogo da Oppe Clothing. O cliente escolhe a peça e o tamanho e o pedido abre no WhatsApp da loja.
+Site-catálogo da Oppe Clothing. O cliente escolhe a peça e o tamanho, informa a entrega e paga pelo Mercado Pago ou combina com a loja pelo WhatsApp.
 A loja gerencia tudo pelo painel em `/admin`: coleções, peças e fotos, preços, textos, WhatsApp, Instagram, tabela de medidas e admins.
 
 ```
@@ -57,6 +57,10 @@ npm test
 | Coisa | Onde |
 | --- | --- |
 | Peças, coleções, preços, fotos, textos, WhatsApp, Instagram | Painel (`/admin`), gravado no banco |
+| Chaves do Mercado Pago (pagamento) e do Melhor Envio (frete) | `backend/.env`; sem elas, o pedido é combinado pelo WhatsApp. No site publicado, a chave de teste do Mercado Pago não liga o pagamento |
+| Pix na página de pagamento | Só aparece se a conta do Mercado Pago que recebe tiver uma chave Pix cadastrada; o boleto é desligado no código |
+| Prazo para pagar (24 horas) | `PRAZO_PARA_PAGAR_MS` em `backend/src/servicos/pagamento.js`; a API confere os vencidos a cada 5 minutos, cancela e devolve o estoque |
+| Prazo para apagar os dados dos clientes | Painel, em Loja → Dados dos clientes (vem desligado); a API confere a cada 6 horas |
 | Conexão do banco, endereço do site, porta | `backend/.env` (modelo em `backend/.env.example`) |
 | Esquema do banco | `backend/migrations/*.sql` (aplicado sozinho ao subir a API) |
 
@@ -76,7 +80,7 @@ npm test
 - **Entradas:** todas validadas no servidor (campos desconhecidos são recusados). O SQL é sempre parametrizado.
 - **Fotos:** só JPG, PNG ou WebP até 5 MB. Toda foto é reprocessada para WebP 1000×1000, sem metadados e com nome aleatório.
 - **Cabeçalhos de segurança (helmet):** CSP, `frame-ancestors 'none'` e `nosniff`.
-- **Auditoria:** cada ação do painel fica registrada em "Atividade", inclusive logins que falharam.
+- **Auditoria:** cada ação do painel fica registrada em "Atividade", inclusive logins que falharam e quem abriu os dados de um cliente (reabrir em menos de 30 minutos conta uma vez).
 - **Banco:** a aplicação usa um usuário próprio, sem privilégios de superusuário.
 - **Regras de negócio:** só no backend. O site e o painel apenas exibem o que a API devolve.
 

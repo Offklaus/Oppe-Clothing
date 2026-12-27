@@ -19,11 +19,9 @@ const CHAVE_ULTIMO = 'oppe-ultimo-pedido';
 
 function lerUltimoPedido() {
   try {
-    const p = JSON.parse(window.sessionStorage.getItem(CHAVE_ULTIMO) ?? 'null');
-    if (!p || typeof p.codigo !== 'string' || typeof p.acompanharUrl !== 'string') return null;
-    const guardado = { codigo: p.codigo, acompanharUrl: p.acompanharUrl };
-    window.sessionStorage.setItem(CHAVE_ULTIMO, JSON.stringify(guardado));
-    return guardado;
+    const p = JSON.parse(window.localStorage.getItem(CHAVE_ULTIMO) ?? 'null');
+    if (typeof p?.acompanharUrl !== 'string' || !p.acompanharUrl.startsWith('/acompanhar?')) return null;
+    return { codigo: typeof p.codigo === 'string' ? p.codigo : null, acompanharUrl: p.acompanharUrl };
   } catch {
     return null;
   }
@@ -37,10 +35,10 @@ export function SacolaProvider({ children }) {
   const [rascunho, setRascunho] = useState(null);
 
   const registrarPedido = useCallback((pedido) => {
-    const guardado = { codigo: pedido.codigo, acompanharUrl: pedido.acompanharUrl };
-    setUltimoPedido({ ...guardado, whatsappUrl: pedido.whatsappUrl });
+    const guardado = { codigo: pedido.codigo ?? null, acompanharUrl: pedido.acompanharUrl };
+    setUltimoPedido({ ...pedido, ...guardado });
     setRascunho(null);
-    try { window.sessionStorage.setItem(CHAVE_ULTIMO, JSON.stringify(guardado)); } catch { }
+    try { window.localStorage.setItem(CHAVE_ULTIMO, JSON.stringify(guardado)); } catch { }
   }, []);
 
   useEffect(() => {

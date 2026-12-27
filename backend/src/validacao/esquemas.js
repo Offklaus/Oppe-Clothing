@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { STATUS } from '../servicos/pedido.js';
+import { PRAZOS_PARA_APAGAR } from '../servicos/limpeza.js';
 import {
   ESTOQUE_MAXIMO, FOTOS_EXTRAS, LADOS_EXTRA, PRIMEIRA_FOTO_EXTRA, TELEFONE_BR, UFS, telefoneComPais
 } from '../servicos/formatos.js';
@@ -91,6 +92,8 @@ export const esquemaLoja = z.strictObject({
     contato: opcional(300, 'Mensagem de contato')
   }),
   frete: esquemaFreteDaLoja,
+  apagarDadosMeses: z.enum(['', ...Object.keys(PRAZOS_PARA_APAGAR)], { error: 'Escolha um prazo da lista.' })
+    .transform((v) => (v ? Number(v) : null)),
   destaqueProdutoId: idOpcional
 });
 
@@ -105,6 +108,10 @@ export const esquemaUsuarioNovo = z.strictObject({
 export const esquemaUsuarioEdicao = z.strictObject({
   nome: obrigatorio(80, 'Nome').optional(),
   ativo: z.boolean().optional()
+});
+
+export const esquemaFiltroAtividade = z.strictObject({
+  tipo: z.enum(['tudo', 'acessos', 'mudancas'], { error: 'Filtro inválido.' }).default('tudo')
 });
 
 export const esquemaTrocaSenha = z.strictObject({
@@ -138,6 +145,7 @@ export const esquemaCliente = z.strictObject({
 
 export const esquemaPedido = z.strictObject({
   status: z.enum(STATUS_PEDIDO, { error: 'Escolha uma situação válida.' }).optional(),
+  statusAnterior: z.enum(STATUS_PEDIDO).optional(),
   rastreio: texto(60, 'Código de rastreio').optional(),
   observacao: texto(1000, 'Observações').optional(),
   cliente: esquemaCliente.optional()
@@ -175,6 +183,10 @@ export const esquemaEstoque = z.strictObject({
 
 export const esquemaConsulta = z.strictObject({
   codigo: z.string({ error: 'Informe o código do pedido.' }).trim().min(1, 'Informe o código do pedido.').max(40, 'Código inválido.')
+});
+
+export const esquemaConsultaPorChave = z.strictObject({
+  chave: z.uuid({ error: 'Pedido inválido. Abra o link do pedido de novo.' })
 });
 
 export const idNumerico = z.coerce.number().int().positive().max(2_147_483_647);

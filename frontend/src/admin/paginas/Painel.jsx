@@ -26,7 +26,7 @@ export default function Painel() {
             <div className="adm-numero"><strong>{dados.numeros.colecoes}</strong><span>Coleções</span></div>
           </div>
           <section className="adm-bloco" aria-labelledby="pendencias-titulo">
-            <h2 className="adm-subtitulo" id="pendencias-titulo">O que falta configurar</h2>
+            <h2 className="adm-subtitulo" id="pendencias-titulo">O que precisa de atenção</h2>
             {dados.pendencias.length === 0
               ? <p className="adm-texto">Tudo pronto. ✦</p>
               : (

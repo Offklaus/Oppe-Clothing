@@ -1,26 +1,29 @@
 export async function buscarPorChave(db, chave) {
   const { rows } = await db.query(
-    'SELECT id, codigo, mensagem, cliente_email, cliente_telefone FROM pedidos WHERE chave = $1', [chave]
+    `SELECT id, codigo, chave, mensagem, status, total_centavos, frete_centavos, vence_em, dados_apagados_em,
+            cliente_email, cliente_telefone
+       FROM pedidos WHERE chave = $1`,
+    [chave]
   );
   return rows[0] ?? null;
 }
 
 const COLUNAS_ITEM = 10;
 
-export async function criar(db, { codigo, chave, pecas, totalCentavos, mensagem, cliente, itens, frete = null }) {
+export async function criar(db, { codigo, chave, pecas, totalCentavos, mensagem, cliente, itens, frete = null, venceEm = null }) {
   const { rows: [pedido] } = await db.query(
     `INSERT INTO pedidos (codigo, chave, pecas, total_centavos, mensagem,
                           cliente_nome, cliente_email, cliente_telefone,
                           entrega_cep, entrega_logradouro, entrega_numero, entrega_complemento,
                           entrega_bairro, entrega_cidade, entrega_uf,
-                          frete_centavos, frete_servico_id, frete_servico, frete_prazo_dias)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+                          frete_centavos, frete_servico_id, frete_servico, frete_prazo_dias, vence_em)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
      RETURNING id, codigo`,
     [codigo, chave, pecas, totalCentavos, mensagem,
       cliente.nome, cliente.email, cliente.telefone,
       cliente.cep, cliente.logradouro, cliente.numero, cliente.complemento,
       cliente.bairro, cliente.cidade, cliente.uf,
-      frete?.centavos ?? null, frete?.id ?? null, frete?.nome ?? '', frete?.prazoDias ?? null]
+      frete?.centavos ?? null, frete?.id ?? null, frete?.nome ?? '', frete?.prazoDias ?? null, venceEm]
   );
   const valores = itens.flatMap((item, posicao) => [
     pedido.id, posicao, item.produtoId, item.slug, item.nome, item.cor, item.tamanho, item.qtd, item.precoCentavos,
@@ -92,9 +95,68 @@ export async function obterPorCodigo(db, codigo) {
   return completar(db, pedido);
 }
 
+export async function obterPorChave(db, chave) {
+  const { rows: [pedido] } = await db.query('SELECT * FROM pedidos WHERE chave = $1', [chave]);
+  return completar(db, pedido);
+}
+
 export async function travar(db, id) {
-  const { rows: [atual] } = await db.query('SELECT status, dados_apagados_em FROM pedidos WHERE id = $1 FOR UPDATE', [id]);
+  const { rows: [atual] } = await db.query('SELECT codigo, status, vence_em, dados_apagados_em FROM pedidos WHERE id = $1 FOR UPDATE', [id]);
   return atual ?? null;
+}
+
+export async function listarVencidos(db, limite = 200) {
+  const { rows } = await db.query(
+    "SELECT id FROM pedidos WHERE status = 'novo' AND vence_em < now() ORDER BY vence_em LIMIT $1",
+    [limite]
+  );
+  return rows.map((r) => r.id);
+}
+
+export async function listarComAlertaDePagamento(db, limite = 50) {
+  const { rows } = await db.query(
+    `SELECT p.id, p.codigo, p.status, p.vence_em,
+            (SELECT COALESCE(json_agg(g ORDER BY g.id), '[]') FROM pagamentos g WHERE g.pedido_id = p.id) AS pagamentos
+       FROM pedidos p
+      WHERE (p.status = 'novo' AND p.vence_em < now())
+         OR EXISTS (
+           SELECT 1 FROM pagamentos x
+            WHERE x.pedido_id = p.id
+              AND ((x.situacao = 'pendente' AND x.codigo_externo IS NOT NULL AND p.status <> 'novo')
+                OR (x.atualizado_em > now() - interval '30 days'
+                    AND ((x.situacao = 'devolvido' AND p.status <> 'cancelado')
+                      OR (x.situacao = 'aprovado' AND (p.status = 'cancelado' OR x.em_dobro OR x.detalhe = 'partially_refunded'))))))
+      ORDER BY p.id DESC LIMIT $1`,
+    [limite]
+  );
+  return rows;
+}
+
+const DADOS_ANTIGOS = `
+  FROM pedidos p
+ WHERE p.status IN ('entregue', 'cancelado')
+   AND p.dados_apagados_em IS NULL
+   AND (SELECT max(e.criado_em) FROM pedido_eventos e WHERE e.pedido_id = p.id) < now() - make_interval(months => $1::int)
+   AND NOT (p.status = 'cancelado' AND EXISTS (
+     SELECT 1 FROM pagamentos g WHERE g.pedido_id = p.id
+        AND (g.situacao = 'aprovado' OR (g.situacao = 'pendente' AND g.codigo_externo IS NOT NULL AND g.ambiente = 'producao'))
+   ))`;
+
+export async function listarDadosAntigos(db, meses, { id = null, limite = 200 } = {}) {
+  const { rows } = await db.query(
+    `SELECT p.id ${DADOS_ANTIGOS} AND ($2::int IS NULL OR p.id = $2) ORDER BY p.id LIMIT $3`,
+    [meses, id, limite]
+  );
+  return rows.map((r) => r.id);
+}
+
+export async function contarDadosAntigos(db, meses) {
+  const { rows } = await db.query(`SELECT count(*)::int AS total ${DADOS_ANTIGOS}`, [meses]);
+  return rows[0].total;
+}
+
+export async function mudarVencimento(db, id, venceEm) {
+  await db.query('UPDATE pedidos SET vence_em = $2 WHERE id = $1', [id, venceEm]);
 }
 
 export async function atualizar(db, id, { status, rastreio, observacao, cliente }, statusAnterior) {
