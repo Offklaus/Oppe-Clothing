@@ -1,5 +1,4 @@
 .varal {
-  grid-area: varal;
   --v-active: 330px; --v-abre: 250px; --v-passo: 70px; --v-trilho: 60px; --v-cano: 12px; --v-gancho: 52px;
   --v-persp: 1400px; --v-menor: 0.84;
   --v-contorno: polygon(41% 4%, 59% 4%, 73% 10%, 83% 20%, 95% 40%, 82% 50%, 77.5% 60%, 78% 96%, 22% 96%, 22.5% 60%, 18% 50%, 5% 40%, 17% 20%, 27% 10%);
@@ -115,10 +114,14 @@
 .vbtn--icon { width: 48px; height: 48px; padding: 0; border: 0; background: var(--preto); }
 .vbtn--icon:hover { background: var(--vinho); }
 
+@media (min-width: 1120px) {
+  .varal { --v-active: 370px; --v-abre: 280px; --v-passo: 78px; --v-gancho: 58px; }
+}
+
 @media (max-width: 759px) {
   .varal {
     --v-active: 244px; --v-abre: 166px; --v-passo: 46px; --v-trilho: 46px; --v-cano: 10px; --v-gancho: 42px; --v-persp: 1200px;
-    min-height: 0; margin: 4px calc(-1 * var(--gutter)) 0;
+    min-height: 0;
   }
   .varal--vazio { min-height: 514px; }
   .varal__stage { position: relative; height: 346px; overflow: hidden; }
@@ -134,8 +137,8 @@
   .varal__name { font-size: 28px; }
   .varal__row { flex-wrap: nowrap; justify-content: space-between; gap: 12px; }
   .varal__link { padding: 12px 0; letter-spacing: 0.08em; }
-  .varal__controls { flex-wrap: nowrap; }
-  .vbtn { flex: 1; min-width: 0; padding: 0 8px; font-size: 11px; letter-spacing: 0.06em; gap: 6px; }
+  .varal__controls { flex-wrap: nowrap; gap: 6px; }
+  .vbtn { flex: 1 1 auto; min-width: 0; padding: 0 6px; font-size: 11px; letter-spacing: 0.04em; gap: 6px; }
   .vbtn--icon { flex: none; width: 48px; }
 }
 
