@@ -8,7 +8,7 @@ const DE_LADO = -60;
 const encaixar = (a) => Math.round(a / 180) * 180;
 const voltaInteira = (a) => Math.round(a / 360) * 360;
 
-const PECAS_PARA_DAR_A_VOLTA = 9;
+const PECAS_PARA_DAR_A_VOLTA = 5;
 function distanciaNoTrilho(i, centro, n) {
   const d = i - centro;
   if (n < PECAS_PARA_DAR_A_VOLTA) return d;
@@ -70,7 +70,7 @@ export default function Varal({ produtos, destaqueId }) {
   const lado = normal < 90 || normal > 270 ? 0 : 1;
 
   return (
-    <div className="varal" role="region" aria-roledescription="carrossel" aria-label="Arara de camisetas">
+    <div className="varal" style={{ '--vaos': Math.max(1, Math.floor(n / 2) - 1) }} role="region" aria-roledescription="carrossel" aria-label="Arara de camisetas">
       <div className="varal__stage">
         <div className="varal__top">
           <span>A ARARA ✦ {doisDigitos(idx + 1)} / {n}</span>
