@@ -31,6 +31,22 @@
   font-size: 12px; font-weight: 700; letter-spacing: 0;
 }
 
+.header__cta { position: relative; }
+.bag-count--chegou { animation: bag-chegou 0.45s var(--ease-out); }
+.header__onda {
+  position: absolute; inset: -2px; border: 3px solid var(--vermelho);
+  pointer-events: none; opacity: 0; animation: header-onda 0.7s var(--ease-out);
+}
+@keyframes bag-chegou {
+  0% { transform: scale(0.4); }
+  55% { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
+@keyframes header-onda {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.18, 1.4); }
+}
+
 @media (max-width: 759px) {
   .topbar { font-size: 11px; padding: 10px 12px; letter-spacing: 0.12em; }
   .header__inner { padding-block: 12px; gap: 0 12px; }

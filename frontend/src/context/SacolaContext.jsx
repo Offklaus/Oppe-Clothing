@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 const SacolaContext = createContext(null);
 const CHAVE = 'oppe-sacola';
@@ -29,10 +29,13 @@ function lerUltimoPedido() {
 
 export function SacolaProvider({ children }) {
   const [itens, setItens] = useState(lerGuardado);
+  const deOutraAba = useRef(new WeakSet());
   const [aberta, setAberta] = useState(false);
   const [etapa, setEtapa] = useState('sacola');
   const [ultimoPedido, setUltimoPedido] = useState(lerUltimoPedido);
   const [rascunho, setRascunho] = useState(null);
+  const [voando, setVoando] = useState(0);
+  const [chegadas, setChegadas] = useState(0);
 
   const registrarPedido = useCallback((pedido) => {
     const guardado = { codigo: pedido.codigo ?? null, acompanharUrl: pedido.acompanharUrl };
@@ -42,11 +45,17 @@ export function SacolaProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (deOutraAba.current.has(itens)) return;
     try { window.localStorage.setItem(CHAVE, JSON.stringify(itens)); } catch { }
   }, [itens]);
 
   useEffect(() => {
-    const aoMudar = (e) => { if (e.key === CHAVE) setItens(lerGuardado()); };
+    const aoMudar = (e) => {
+      if (e.key !== CHAVE) return;
+      const lista = lerGuardado();
+      deOutraAba.current.add(lista);
+      setItens(lista);
+    };
     window.addEventListener('storage', aoMudar);
     return () => window.removeEventListener('storage', aoMudar);
   }, []);
@@ -57,6 +66,16 @@ export function SacolaProvider({ children }) {
       if (i < 0) return [...lista, { id, tamanho, qtd: 1 }];
       return lista.map((x, k) => (k === i ? { ...x, qtd: x.qtd + 1 } : x));
     });
+  }, []);
+
+  const aguardarVoo = useCallback(async (voo) => {
+    setVoando((n) => n + 1);
+    try {
+      await voo;
+    } finally {
+      setVoando((n) => n - 1);
+      setChegadas((n) => n + 1);
+    }
   }, []);
 
   const garantir = useCallback((id, tamanho) => {
@@ -86,9 +105,9 @@ export function SacolaProvider({ children }) {
     itens,
     pecas: itens.reduce((s, it) => s + it.qtd, 0),
     aberta, abrir, fechar, etapa, setEtapa, adicionar, garantir, alterarQtd, remover, esvaziar, substituir,
-    ultimoPedido, registrarPedido, rascunho, setRascunho
+    ultimoPedido, registrarPedido, rascunho, setRascunho, voando, chegadas, aguardarVoo
   }), [itens, aberta, abrir, fechar, etapa, adicionar, garantir, alterarQtd, remover, esvaziar, substituir,
-    ultimoPedido, registrarPedido, rascunho]);
+    ultimoPedido, registrarPedido, rascunho, voando, chegadas, aguardarVoo]);
 
   return <SacolaContext.Provider value={valor}>{children}</SacolaContext.Provider>;
 }

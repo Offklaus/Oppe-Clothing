@@ -31,7 +31,8 @@
 .produto__cor { font-size: 15px; color: var(--grafite); }
 .produto__quote { font-size: 30px; line-height: 1.2; }
 .produto__ref { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.12em; color: var(--grafite); }
-.produto__acoes { display: flex; flex-direction: column; gap: 10px; }
+.produto__acoes { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.produto__na-sacola, .produto__na-sacola:hover { background: var(--concreto); color: var(--preto); }
 
 .tamanho { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tamanho__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

@@ -10,7 +10,10 @@ import FichaTecnica from '../components/produto/FichaTecnica.jsx';
 import TabelaMedidas from '../components/produto/TabelaMedidas.jsx';
 import Relacionados from '../components/produto/Relacionados.jsx';
 import NaoEncontrado from './NaoEncontrado.jsx';
+import { voarParaSacola } from '../components/sacola/voarParaSacola.js';
 import '../components/produto/Produto.css';
+
+const AVISO_NA_SACOLA_MS = 2000;
 
 export default function ProdutoPage() {
   const { id } = useParams();
@@ -33,22 +36,36 @@ export default function ProdutoPage() {
 }
 
 function DetalheProduto({ produto }) {
-  const { adicionar, garantir, abrir } = useSacola();
+  const { adicionar, garantir, abrir, aguardarVoo } = useSacola();
   const [tamanho, setTamanho] = useState('');
   const [erroTamanho, setErroTamanho] = useState(false);
   const [medidasAbertas, setMedidasAbertas] = useState(false);
+  const [naSacola, setNaSacola] = useState(0);
   const refPrimeiroTamanho = useRef(null);
+  const refFoto = useRef(null);
 
   useEffect(() => {
     document.title = `${produto.nome} (${produto.cor}) — Oppe Clothing`;
   }, [produto]);
 
-  const escolher = (t) => { setTamanho(t); setErroTamanho(false); };
+  useEffect(() => {
+    if (!naSacola) return undefined;
+    const espera = setTimeout(() => setNaSacola(0), AVISO_NA_SACOLA_MS);
+    return () => clearTimeout(espera);
+  }, [naSacola]);
+
+  const escolher = (t) => { setTamanho(t); setErroTamanho(false); setNaSacola(0); };
   const exigirTamanho = () => {
     if (tamanho) return true;
     setErroTamanho(true);
     refPrimeiroTamanho.current?.focus();
     return false;
+  };
+  const colocarNaSacola = (e) => {
+    if (!exigirTamanho()) return;
+    adicionar(produto.id, tamanho);
+    setNaSacola((n) => n + 1);
+    aguardarVoo(voarParaSacola(refFoto.current, e.currentTarget));
   };
 
   return (
@@ -62,7 +79,7 @@ function DetalheProduto({ produto }) {
       </nav>
 
       <div className="produto__grid">
-        <Galeria produto={produto} />
+        <Galeria produto={produto} refFoto={refFoto} />
 
         <div className="produto__info">
           <span className="eyebrow">{produto.chamada}</span>
@@ -102,11 +119,14 @@ function DetalheProduto({ produto }) {
               </button>
               <button
                 type="button"
-                className="btn btn--lg btn--block"
-                onClick={() => { if (exigirTamanho()) { adicionar(produto.id, tamanho); abrir('sacola'); } }}
+                className={`btn btn--lg btn--block${naSacola ? ' produto__na-sacola' : ''}`}
+                onClick={colocarNaSacola}
               >
-                Adicionar à sacola
+                {naSacola ? '✓ Na sacola' : 'Adicionar à sacola'}
               </button>
+              <span className="visually-hidden" role="status">
+                {naSacola ? `${produto.nome}, tamanho ${tamanho}, está na sacola. Abra em Pedidos.` : ''}
+              </span>
             </div>
           )}
 

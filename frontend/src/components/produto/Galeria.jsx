@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Selo from '../ui/Selo.jsx';
 
-export default function Galeria({ produto }) {
+export default function Galeria({ produto, refFoto }) {
   const [vista, setVista] = useState(0);
   const fotos = produto.galeria;
   const atual = fotos[vista] ?? fotos[0];
@@ -11,6 +11,7 @@ export default function Galeria({ produto }) {
       <div className="produto__main">
         {atual && (
           <img
+            ref={refFoto}
             className="produto__main-img"
             src={atual.img}
             alt={`Camiseta ${produto.nome}, ${produto.cor}, ${atual.lado.toLowerCase()}`}

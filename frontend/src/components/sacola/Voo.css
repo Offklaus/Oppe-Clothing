@@ -1,0 +1,12 @@
+.voo { position: fixed; z-index: 60; pointer-events: none; will-change: transform; }
+.voo__subida { position: absolute; inset: 0; transform-origin: 50% 33%; perspective-origin: 50% 33%; will-change: transform, opacity; }
+.voo__sombra {
+  position: absolute; left: 14%; top: 6%; width: 72%; height: 62%;
+  background: radial-gradient(closest-side, rgba(14, 14, 14, 0.34), rgba(14, 14, 14, 0));
+}
+.voo__camiseta, .voo__barra, .voo__manga { position: absolute; inset: 0; transform-style: preserve-3d; }
+.voo__barra { transform-origin: 50% 55%; }
+.voo__manga--esquerda { transform-origin: 29% 50%; }
+.voo__manga--direita { transform-origin: 71% 50%; }
+.voo__pedaco { position: absolute; backface-visibility: hidden; }
+.voo__pedaco--atras { transform: translateZ(-1px) rotateY(180deg); }

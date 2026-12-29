@@ -14,10 +14,11 @@ const LINKS = [
 ];
 
 export default function Header() {
-  const { pecas, abrir } = useSacola();
+  const { pecas, abrir, voando, chegadas } = useSacola();
   const { loja } = useLoja();
   const { pathname } = useLocation();
   const [menuAberto, setMenuAberto] = useState(false);
+  const pecasNaTela = pecas - voando;
   const links = LINKS.filter(([destino]) => destino !== '/#colecoes' || loja?.colecaoDestaque);
 
   useEffect(() => { setMenuAberto(false); }, [pathname]);
@@ -42,10 +43,12 @@ export default function Header() {
               type="button"
               className="btn btn--dark header__cta"
               onClick={() => abrir()}
+              data-sacola
               aria-label={pecas ? `Pedidos: sacola com ${plural(pecas, 'peça', 'peças')} e acompanhar pedido` : 'Pedidos: sacola e acompanhar pedido'}
             >
               <span>Pedidos</span>
-              {pecas > 0 && <span className="bag-count">{pecas}</span>}
+              {pecasNaTela > 0 && <span key={chegadas} className={`bag-count${chegadas ? ' bag-count--chegou' : ''}`}>{pecasNaTela}</span>}
+              {chegadas > 0 && <span key={`onda-${chegadas}`} className="header__onda" aria-hidden="true" />}
             </button>
             <button
               type="button"
