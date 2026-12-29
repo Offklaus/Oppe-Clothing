@@ -11,7 +11,6 @@
 
 @media (max-width: 759px) {
   .catalogo { padding-block: 44px 52px; }
-  .catalogo .eyebrow { font-size: 12px; letter-spacing: 0.12em; }
   .chips {
     flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none;
     margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 4px;

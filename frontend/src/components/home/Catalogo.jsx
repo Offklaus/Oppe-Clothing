@@ -20,10 +20,7 @@ export default function Catalogo() {
   return (
     <section id="catalogo" className="container catalogo" aria-labelledby="catalogo-titulo">
       <div className="section-head">
-        <div className="section-head__title">
-          <span className="eyebrow">CATÁLOGO ✦ {dados?.rotuloTotal ?? '…'}</span>
-          <h2 className="display h2" id="catalogo-titulo">Escolha sua mensagem.</h2>
-        </div>
+        <h2 className="display h2" id="catalogo-titulo">Escolha sua mensagem.</h2>
         <div className="chips" role="group" aria-label="Filtrar por coleção">
           {(loja?.filtros ?? SO_TODAS).map((f) => (
             <button key={f.slug || 'todas'} type="button" className="chip" aria-pressed={f.slug === filtro} onClick={() => escolher(f.slug)}>
